@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+venv/
+.venv/
+
+# Environment variables
+.env
+.env.local
+
+# IDE files
+.vscode/
+.idea/
+
+# Build outputs
+dist/
+build/
+*.pyc
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# dbt
+streamcore_dbt/target/
+streamcore_dbt/dbt_packages/
+streamcore_dbt/logs/
+
+# Logs
+*.log
+!important.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Stray git-internals dump (see CLAUDE.md housekeeping note) — guards
+# against ever re-committing a copy of .git's contents at repo root
+/HEAD
+/config
+/description
+/hooks/
+/info/
+/logs/
+/objects/
+/refs/
