@@ -1,0 +1,216 @@
+schema_version: 1
+name: minimal-lakehouse
+display_name: Minimal Lakehouse
+description: 'A small but complete streaming lakehouse: events land in Kafka, Spark writes them to object
+  storage, dbt models them into the warehouse, Airflow schedules the whole thing, and Superset reads the
+  result.'
+version: 1.0.0
+components:
+- id: minio
+  technology: minio
+  category: storage
+  version: RELEASE.2024-10-02
+  display_name: Object Storage
+  description: S3-compatible object store holding the raw and curated zones.
+  settings:
+    buckets:
+    - raw
+    - curated
+    console_enabled: true
+  resources:
+    cpu: 1.0
+    memory_mb: 2048
+  volumes:
+  - name: data
+    mount_path: /data
+    size_gb: 200
+  ports:
+  - name: s3
+    container_port: 9000
+    host_port: 9000
+  - name: console
+    container_port: 9001
+    host_port: 9001
+  secrets:
+  - key: MINIO_ROOT_USER
+    description: Object storage admin user
+  - key: MINIO_ROOT_PASSWORD
+    description: Object storage admin password
+- id: kafka
+  technology: kafka
+  category: streaming
+  version: '3.8'
+  display_name: Event Bus
+  description: Ingest buffer for application and CDC events.
+  settings:
+    partitions: 6
+    replication_factor: 1
+    retention_hours: 168
+  resources:
+    cpu: 2.0
+    memory_mb: 4096
+  volumes:
+  - name: logs
+    mount_path: /var/lib/kafka/data
+    size_gb: 100
+  ports:
+  - name: broker
+    container_port: 9092
+    host_port: 9092
+- id: spark
+  technology: spark
+  category: processing
+  version: 3.5.1
+  display_name: Stream Processing
+  description: Structured Streaming jobs writing Iceberg tables to the curated zone.
+  settings:
+    executor_instances: 2
+    checkpoint_location: s3a://curated/_checkpoints
+  resources:
+    cpu: 4.0
+    memory_mb: 8192
+    replicas: 2
+  ports:
+  - name: ui
+    container_port: 4040
+- id: clickhouse
+  technology: clickhouse
+  category: warehouse
+  version: '24.8'
+  display_name: Warehouse
+  description: Serving layer for analytical queries.
+  settings:
+    max_concurrent_queries: 100
+  resources:
+    cpu: 4.0
+    memory_mb: 16384
+  volumes:
+  - name: data
+    mount_path: /var/lib/clickhouse
+    size_gb: 500
+  ports:
+  - name: http
+    container_port: 8123
+  - name: native
+    container_port: 9000
+  secrets:
+  - key: CLICKHOUSE_PASSWORD
+    description: Default user password
+- id: dbt
+  technology: dbt
+  category: transformation
+  version: '1.8'
+  display_name: Transformations
+  description: SQL models turning curated tables into marts.
+  settings:
+    target: prod
+    threads: 4
+- id: airflow
+  technology: airflow
+  category: scheduling
+  version: '2.10'
+  display_name: Orchestration
+  description: Schedules the Spark jobs and the dbt runs.
+  settings:
+    executor: LocalExecutor
+  resources:
+    cpu: 2.0
+    memory_mb: 4096
+  ports:
+  - name: web
+    container_port: 8080
+    host_port: 8080
+  secrets:
+  - key: AIRFLOW_FERNET_KEY
+    description: Connection encryption key
+- id: superset
+  technology: superset
+  category: visualization
+  version: '4.0'
+  display_name: Dashboards
+  description: Self-service BI on top of the warehouse.
+  ports:
+  - name: web
+    container_port: 8088
+    host_port: 8088
+  secrets:
+  - key: SUPERSET_SECRET_KEY
+    description: Session signing key
+- id: prometheus
+  technology: prometheus
+  category: monitoring
+  version: '2.54'
+  display_name: Metrics
+  description: Scrapes component metrics endpoints.
+  settings:
+    scrape_interval_seconds: 15
+  volumes:
+  - name: tsdb
+    mount_path: /prometheus
+    size_gb: 50
+  ports:
+  - name: web
+    container_port: 9090
+- id: grafana
+  technology: grafana
+  category: observability
+  version: '11.2'
+  display_name: Observability
+  description: Dashboards and alerting over the metrics store.
+  ports:
+  - name: web
+    container_port: 3000
+    host_port: 3000
+  secrets:
+  - key: GRAFANA_ADMIN_PASSWORD
+    description: Admin password
+connections:
+- source: spark
+  target: kafka
+  role: reads-from
+  description: Consumes the raw event topics.
+- source: spark
+  target: minio
+  role: writes-to
+  description: Writes Iceberg tables into the curated zone.
+- source: clickhouse
+  target: minio
+  role: reads-from
+  description: Loads curated tables into the serving layer.
+- source: dbt
+  target: clickhouse
+  role: writes-to
+  description: Materialises marts.
+- source: airflow
+  target: spark
+  role: orchestrates
+- source: airflow
+  target: dbt
+  role: orchestrates
+- source: superset
+  target: clickhouse
+  role: queries
+- source: prometheus
+  target: spark
+  role: monitors
+- source: prometheus
+  target: clickhouse
+  role: monitors
+- source: grafana
+  target: prometheus
+  role: queries
+environments:
+- name: local
+  kind: local
+  description: Docker Compose on a laptop.
+  variables:
+    LOG_LEVEL: debug
+    SPARK_EXECUTOR_INSTANCES: 1
+- name: production
+  kind: production
+  description: Kubernetes, one namespace per team.
+  variables:
+    LOG_LEVEL: info
+metadata:
+  owner: data-platform-team
+  cost_center: ANALYTICS

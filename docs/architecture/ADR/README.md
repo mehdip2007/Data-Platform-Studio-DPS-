@@ -1,2 +1,36 @@
-# ADR Index
-Store architecture decisions here.
+# Architecture Decision Records
+
+Every architectural decision in DPS is recorded here. Architecture is never changed silently: if a
+change alters the project structure, a module boundary, a dependency direction, or a format that
+outlives a single release, it needs an ADR.
+
+## Index
+
+| ADR | Title | Status | Milestone |
+|---|---|---|---|
+| [0001](ADR-0001-clean-architecture.md) | Clean Architecture with dependency inversion | Accepted | M0 |
+| [0002](ADR-0002-monorepo-and-packaging.md) | Monorepo layout and Python packaging | Accepted | M1 |
+| [0003](ADR-0003-canonical-project-model.md) | The Canonical Project Model | Accepted | M1 |
+| [0004](ADR-0004-serialization-and-schema-versioning.md) | Project file format and schema versioning | Accepted | M1 |
+| [0005](ADR-0005-tooling-and-quality-gates.md) | Toolchain and quality gates | Accepted | M1 |
+
+## Writing one
+
+File name: `ADR-NNNN-short-slug.md`, with `NNNN` the next unused number. Numbers are assigned in
+the order decisions are made and are never reused, even if an ADR is later superseded.
+
+Every ADR contains these sections, in this order:
+
+- **Status** - Proposed, Accepted, Superseded by ADR-NNNN, or Deprecated. Include the date.
+- **Context** - the forces at play. What made this a decision rather than an obvious default.
+- **Decision** - what was chosen, stated so a reader can act on it.
+- **Alternatives considered** - what else was on the table and why it lost. An ADR with no
+  alternatives is a note, not a decision record.
+- **Consequences** - what this makes easy, what it makes hard, and what it costs. Include the
+  costs; an ADR that lists only benefits is not being honest.
+- **Future considerations** - what is deliberately deferred, and what would reopen this decision.
+
+Superseding an ADR does not mean editing it. Write a new one, and set the old one's status to
+"Superseded by ADR-NNNN" with a link. The record of what was believed, and why, is the point.
+
+Add the new ADR to the index above in the same commit.

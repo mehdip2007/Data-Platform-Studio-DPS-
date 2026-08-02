@@ -1,0 +1,478 @@
+{
+  "$defs": {
+    "Component": {
+      "additionalProperties": false,
+      "description": "One technology playing one role in a platform.",
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/StackCategory",
+          "description": "Which layer of the platform this component is."
+        },
+        "description": {
+          "default": "",
+          "description": "Why this component is in the architecture.",
+          "title": "Description",
+          "type": "string"
+        },
+        "display_name": {
+          "default": "",
+          "description": "Human-facing label. Falls back to the id when empty.",
+          "title": "Display Name",
+          "type": "string"
+        },
+        "id": {
+          "description": "Primary key within the project. Stable, human-authored, and used verbatim as the service name in generated artifacts.",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "ports": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PortBinding"
+          },
+          "title": "Ports",
+          "type": "array"
+        },
+        "resources": {
+          "$ref": "#/$defs/ResourceRequest"
+        },
+        "secrets": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SecretRef"
+          },
+          "title": "Secrets",
+          "type": "array"
+        },
+        "settings": {
+          "additionalProperties": true,
+          "description": "Plugin-owned configuration. Opaque to the core; validated at the plugin boundary. See dps.core.ports.settings_schema.",
+          "title": "Settings",
+          "type": "object"
+        },
+        "tags": {
+          "default": [],
+          "description": "Free-form labels for grouping and filtering.",
+          "items": {
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "technology": {
+          "description": "Identifier of the plugin that owns this component, e.g. 'postgres'. The core never interprets this value; it is resolved by the plugin registry.",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$",
+          "title": "Technology",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Technology version. Interpreted by the owning plugin, not by the core.",
+          "title": "Version"
+        },
+        "volumes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Volume"
+          },
+          "title": "Volumes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "technology",
+        "category"
+      ],
+      "title": "Component",
+      "type": "object"
+    },
+    "Connection": {
+      "additionalProperties": false,
+      "description": "An edge in the platform's dependency graph.",
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "Optional prose, surfaced in generated data-flow documentation.",
+          "title": "Description",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/ConnectionRole",
+          "description": "What the source does with the target."
+        },
+        "source": {
+          "description": "The component that uses the target.",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$",
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "description": "The component being used.",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target",
+        "role"
+      ],
+      "title": "Connection",
+      "type": "object"
+    },
+    "ConnectionRole": {
+      "description": "What one component does with another.\n\nThe role is what makes a connection meaningful rather than a bare line on a canvas. The\nvalidation engine needs it to express rules like \"a streaming component with no component\nthat ``READS_FROM`` it has no consumers\", and the documentation generator needs it to\ndescribe data flow in prose.",
+      "enum": [
+        "reads-from",
+        "writes-to",
+        "queries",
+        "orchestrates",
+        "monitors",
+        "authenticates-with",
+        "depends-on"
+      ],
+      "title": "ConnectionRole",
+      "type": "string"
+    },
+    "Environment": {
+      "additionalProperties": false,
+      "description": "One place the platform is deployed to.",
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/EnvironmentKind",
+          "description": "The class of target. Generators branch on this: a local environment may bind host ports and use development defaults, a production one may not."
+        },
+        "name": {
+          "description": "Unique within the project, e.g. 'local' or 'eu-prod'.",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "variables": {
+          "additionalProperties": true,
+          "description": "Non-secret environment configuration. Secrets are declared as SecretRef on the components that need them and never appear here.",
+          "title": "Variables",
+          "type": "object"
+        }
+      },
+      "required": [
+        "name",
+        "kind"
+      ],
+      "title": "Environment",
+      "type": "object"
+    },
+    "EnvironmentKind": {
+      "description": "The class of a deployment target.\n\nKept coarse on purpose. Generators branch on the *kind* (a local environment may bind host\nports and use default credentials; a production one must not), while the environment's\n``name`` stays free-form so teams can have several environments of the same kind.",
+      "enum": [
+        "local",
+        "development",
+        "staging",
+        "production"
+      ],
+      "title": "EnvironmentKind",
+      "type": "string"
+    },
+    "ExposureKind": {
+      "description": "How far outside the platform a port is reachable.",
+      "enum": [
+        "internal",
+        "cluster",
+        "public"
+      ],
+      "title": "ExposureKind",
+      "type": "string"
+    },
+    "PortBinding": {
+      "additionalProperties": false,
+      "description": "A network port a component listens on.\n\n``host_port`` is optional and separate from ``container_port`` because publishing a port to\nthe host is a property of *how the platform is deployed*, not of the component itself. The\nvalidation engine uses these to detect host port conflicts across components.",
+      "properties": {
+        "container_port": {
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Container Port",
+          "type": "integer"
+        },
+        "exposure": {
+          "$ref": "#/$defs/ExposureKind",
+          "default": "internal"
+        },
+        "host_port": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Host Port"
+        },
+        "name": {
+          "description": "Unique within the owning component, e.g. 'sql' or 'metrics'.",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "protocol": {
+          "default": "tcp",
+          "enum": [
+            "tcp",
+            "udp"
+          ],
+          "title": "Protocol",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "container_port"
+      ],
+      "title": "PortBinding",
+      "type": "object"
+    },
+    "ResourceRequest": {
+      "additionalProperties": false,
+      "description": "The compute a component asks for.\n\n``None`` means \"unspecified\", which is a genuinely different statement from \"zero\": an\nunspecified limit tells the generator to omit the constraint entirely and let the runtime\ndecide, which is the right default for local development.",
+      "properties": {
+        "cpu": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CPU cores, fractional allowed.",
+          "title": "Cpu"
+        },
+        "memory_mb": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Memory in mebibytes.",
+          "title": "Memory Mb"
+        },
+        "replicas": {
+          "default": 1,
+          "description": "Number of instances to run.",
+          "minimum": 1,
+          "title": "Replicas",
+          "type": "integer"
+        }
+      },
+      "title": "ResourceRequest",
+      "type": "object"
+    },
+    "SecretRef": {
+      "additionalProperties": false,
+      "description": "A declaration that a component requires a secret, identified by name only.",
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "What the secret is for. Surfaced in generated setup documentation.",
+          "title": "Description",
+          "type": "string"
+        },
+        "key": {
+          "description": "Environment-variable-style name the secret is exposed under, e.g. 'POSTGRES_PASSWORD'. Unique within the owning component.",
+          "pattern": "^[A-Z][A-Z0-9_]{0,62}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "provider_hint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional hint about where the value should come from, e.g. 'env' or 'vault'. A hint only: the deployment engine decides, and an unknown hint is not an error.",
+          "title": "Provider Hint"
+        },
+        "required": {
+          "default": true,
+          "description": "False marks a secret the component can start without.",
+          "title": "Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "SecretRef",
+      "type": "object"
+    },
+    "StackCategory": {
+      "description": "The layer of the data platform a component belongs to.\n\nThis is the charter's list of supported stack categories. It answers \"what job does this\ncomponent do\", independently of which technology fills the slot - which is precisely what\nlets the recommendation engine suggest a substitute and the validation engine notice a\nmissing layer.",
+      "enum": [
+        "infrastructure",
+        "storage",
+        "streaming",
+        "processing",
+        "transformation",
+        "scheduling",
+        "warehouse",
+        "lakehouse",
+        "visualization",
+        "monitoring",
+        "observability",
+        "security",
+        "machine-learning"
+      ],
+      "title": "StackCategory",
+      "type": "string"
+    },
+    "Volume": {
+      "additionalProperties": false,
+      "description": "Durable storage attached to a component.",
+      "properties": {
+        "mount_path": {
+          "description": "Absolute path the volume is mounted at inside the component.",
+          "minLength": 1,
+          "title": "Mount Path",
+          "type": "string"
+        },
+        "name": {
+          "description": "Unique within the owning component.",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "persistent": {
+          "default": true,
+          "description": "False marks scratch space that may be discarded between restarts.",
+          "title": "Persistent",
+          "type": "boolean"
+        },
+        "size_gb": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Requested size; unspecified means the target decides.",
+          "title": "Size Gb"
+        }
+      },
+      "required": [
+        "name",
+        "mount_path"
+      ],
+      "title": "Volume",
+      "type": "object"
+    }
+  },
+  "$id": "https://dps.dev/schemas/project/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The Canonical Project Model: the single source of truth from which DPS generates every artifact.",
+  "properties": {
+    "components": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Component"
+      },
+      "title": "Components",
+      "type": "array"
+    },
+    "connections": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Connection"
+      },
+      "title": "Connections",
+      "type": "array"
+    },
+    "description": {
+      "default": "",
+      "description": "What this platform is for.",
+      "title": "Description",
+      "type": "string"
+    },
+    "display_name": {
+      "default": "",
+      "description": "Human-facing title.",
+      "title": "Display Name",
+      "type": "string"
+    },
+    "environments": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Environment"
+      },
+      "title": "Environments",
+      "type": "array"
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "description": "Free-form project annotations. Not interpreted by the core.",
+      "title": "Metadata",
+      "type": "object"
+    },
+    "name": {
+      "description": "Machine name of the project; used as the artifact root.",
+      "pattern": "^[a-z][a-z0-9-]{0,62}$",
+      "title": "Name",
+      "type": "string"
+    },
+    "schema_version": {
+      "default": 1,
+      "description": "Document format version. Older documents are upgraded on load; see dps.core.serialization.migrations.",
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "version": {
+      "default": "0.1.0",
+      "description": "The user's own version for this architecture, independent of schema_version.",
+      "minLength": 1,
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "title": "Data Platform Studio project",
+  "type": "object"
+}
