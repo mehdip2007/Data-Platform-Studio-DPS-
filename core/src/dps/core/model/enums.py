@@ -39,6 +39,14 @@ class StackCategory(StrEnum):
     OBSERVABILITY = "observability"
     SECURITY = "security"
     MACHINE_LEARNING = "machine-learning"
+    DATA_QUALITY = "data-quality"
+    """Separately deployed services that assert expectations over data at runtime.
+
+    The honest home for Great Expectations, Soda and equivalents - tools that hold no data of
+    their own, do not transform it, and are not infrastructure-health services (``monitoring`` /
+    ``observability``). A capability of another component - notably dbt tests - is *not* a
+    data-quality component: it stays as settings on the component that owns it. See ADR-0007.
+    """
 
 
 class ConnectionRole(StrEnum):

@@ -9,9 +9,9 @@ DAGs, diagrams and documentation.
 
 Everything is derived from one Canonical Project Model. Nothing bypasses it.
 
-> **Status: early.** Milestone M1 is complete: the Canonical Project Model and its file format
-> exist, are tested, and are documented. There is no UI, no API and no generator yet. See
-> [ROADMAP.md](ROADMAP.md).
+> **Status: early.** Milestones M1 and M2 are complete: the Canonical Project Model and its file
+> format, and the Plugin SDK with the `dps` command. There is no UI, no API, no validation engine
+> and no generator yet. See [ROADMAP.md](ROADMAP.md).
 
 ## Quickstart
 
@@ -47,6 +47,24 @@ print(dump_project(project))
 A larger, realistic architecture is committed at
 [`docs/examples/minimal-lakehouse.yaml`](docs/examples/minimal-lakehouse.yaml).
 
+### Plugins
+
+Every technology DPS supports is a plugin, and a plugin is just a directory with a `plugin.yaml`
+manifest - no Python required. The reference plugin is committed at
+[`plugins/postgres/`](plugins/postgres/).
+
+```bash
+uv run dps plugins list
+```
+
+```bash
+uv run dps plugins show postgres
+```
+
+DPS looks in `--plugin-path`, `./plugins/`, `~/.dps/plugins/`, `$DPS_PLUGIN_PATH`, and the
+`dps.plugins` entry points of installed distributions. See
+[docs/plugin-sdk/](docs/plugin-sdk/overview.md).
+
 ## Development
 
 ```bash
@@ -62,7 +80,7 @@ check that the committed JSON Schema still matches the model.
 | `make format` | Rewrite code to the canonical format (`ruff format`, `ruff check --fix`) |
 | `make lint` | `ruff format --check` and `ruff check` |
 | `make typecheck` | `mypy` in strict mode |
-| `make test` | `pytest` with branch coverage (90% floor on `dps.core`) |
+| `make test` | `pytest` with branch coverage (90% floor, enforced per package) |
 | `make schema` | Regenerate `docs/reference/project-model.schema.json` |
 | `make check` | All of the above |
 
@@ -87,18 +105,22 @@ uv run pre-commit install
 ## Repository layout
 
 ```
-core/          dps-core: the Canonical Project Model and the ports outer layers implement
-backend/       FastAPI service                                          (M6)
-frontend/      Next.js Wizard and Canvas                                (M7, M8)
-plugins/       one isolated plugin per supported technology             (M2)
-templates/     Jinja2 templates for generated artifacts                 (M5)
-deployments/   deployment assets                                        (M9)
-tests/         unit, property and integration suites
-scripts/       developer and CI utilities
-docs/          architecture, ADRs, module docs, examples, reference
+core/            dps-core: the Canonical Project Model and the ports outer layers implement
+dps-plugin-sdk/  dps-plugin-sdk: plugin manifest, discovery, and registry
+dps-cli/         dps-cli: the `dps` command
+plugins/         one isolated plugin per supported technology
+backend/         FastAPI service                                        (M6)
+frontend/        Next.js Wizard and Canvas                              (M7, M8)
+templates/       Jinja2 templates for generated artifacts               (M5)
+deployments/     deployment assets                                      (M9)
+tests/           unit, property and integration suites
+scripts/         developer and CI utilities
+docs/            architecture, ADRs, module docs, examples, reference
 ```
 
-Dependencies point inward: `core/` never imports from `backend/`, `frontend/` or `plugins/`.
+Dependencies point inward: `core/` never imports from `backend/`, `frontend/` or `plugins/`. Where
+it needs something an outer layer owns, it declares a Protocol in `dps.core.ports` and the outer
+layer implements it.
 
 ## Documentation
 
@@ -110,6 +132,8 @@ Dependencies point inward: `core/` never imports from `backend/`, `frontend/` or
 | [Architecture](docs/architecture/) | System architecture and design notes |
 | [ADRs](docs/architecture/ADR/README.md) | Every architectural decision, and why |
 | [Project Model](docs/project-model/overview.md) | The module that everything else reads from |
+| [Plugin SDK](docs/plugin-sdk/overview.md) | Writing, distributing and discovering plugins |
+| [CLI](docs/cli/overview.md) | The `dps` command |
 
 ## License
 

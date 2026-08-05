@@ -1,0 +1,35 @@
+# The reference DPS plugin.
+#
+# A plugin is a directory with this file in it. Nothing else is required: no Python package, no
+# entry point, no installation step. Drop this directory into ./plugins/ or ~/.dps/plugins/ and
+# `dps plugins list` will find it.
+#
+# See docs/plugin-sdk/api.md for every field, and ADR-0006 for why the format is shaped this way.
+
+name: postgres
+version: "0.1.0"
+manifest_version: 1
+
+# Which layer of the platform this technology occupies. A closed vocabulary: the validation,
+# recommendation and diagram engines all reason over it, so a plugin picks from the list rather
+# than inventing a value. See dps.core.model.enums.StackCategory.
+category: storage
+
+# An advisory hint, consumed heuristically by the recommendation engine. Unlike `category` this is
+# an open enum: an unrecognised value is reported by `dps plugins lint` and treated as no hint,
+# rather than refused.
+profile: oltp
+
+# The DPS version floor, as a PEP 440 specifier. Enforced at load: a plugin that needs a newer DPS
+# is refused with a message saying so, rather than loaded and failing somewhere confusing later.
+requires_dps: ">=0.2"
+
+# Path-referenced rather than inline. Both are accepted, but a separate .json file gets JSON Schema
+# tooling for free - editor validation, `check-jsonschema` in the plugin's own CI, `$ref` to shared
+# definitions. Every path here resolves inside this directory; escaping it is refused.
+settings_schema: schemas/settings.json
+
+# Reserved fields, deliberately absent until the milestone that consumes them:
+#
+#   python_module:  a capability module contributing validation rules   (loaded in M3)
+#   templates:      target -> Jinja2 template path                      (consumed in M5)

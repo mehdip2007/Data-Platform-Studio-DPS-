@@ -12,8 +12,8 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M2 - Plugin SDK (not started) |
-| **Last completed** | M1 - Canonical Project Model |
+| **Current phase** | M3 - Validation (not started) |
+| **Last completed** | M2 - Plugin SDK |
 | **Known technical debt** | None |
 
 ### Completed modules
@@ -24,11 +24,18 @@ updated at the end of every milestone and is the fastest way to recover context.
   Canonical YAML format with deterministic output and schema versioning. Derived topology view.
   Generated, CI-enforced JSON Schema. `SettingsSchemaResolver` port for M2.
   211 tests, 100% branch coverage.
+- ✅ **Plugin SDK** (M2) - `dps-plugin-sdk` (manifest, discovery, registry) and `dps-cli` (the `dps`
+  command). A plugin is a directory with a `plugin.yaml` manifest, discoverable from filesystem or
+  entry points. The registry implements `SettingsSchemaResolver` (real validation via JSON Schema)
+  and the new `TechnologyCatalog` port. Conflict resolution is filesystem-wins-loud;
+  `--strict-plugins` for CI. `python_module` (`PluginRules`) reserved for M3.
+  `StackCategory` gained `DATA_QUALITY` (ADR-0007). The reference plugin is `plugins/postgres`.
+  345 tests, 98% branch coverage, enforced per package.
 
 ### Not yet built
 
-Plugin loading (M2), validation rules (M3), recommendation (M4), generators (M5), backend and
-persistence (M6), any frontend (M7, M8), deployment (M9).
+Validation rules (M3), recommendation (M4), generators (M5), backend and persistence (M6), any
+frontend (M7, M8), deployment (M9).
 
 Do not tell a user that any of these exists, and do not build against a milestone that has not
 happened.
@@ -68,6 +75,15 @@ These are settled and recorded. Changing any of them requires a new ADR.
    ([ADR-0004](docs/architecture/ADR/ADR-0004-serialization-and-schema-versioning.md))
 7. **`ruff format` is the formatter; `black` is not used.** Deliberate, recorded deviation from
    the charter. ([ADR-0005](docs/architecture/ADR/ADR-0005-tooling-and-quality-gates.md))
+8. **A plugin is a directory with a `plugin.yaml`.** One model, two locations (filesystem and entry
+   points). The core sees a `TechnologyProfile` projection, never a `Manifest`.
+   ([ADR-0006](docs/architecture/ADR/ADR-0006-plugin-model.md))
+9. **Nothing about plugins fails silently.** A broken manifest, an unimportable entry point, an
+   unreadable settings schema and a shadowed name are all *reported*, never skipped quietly. A
+   declared-but-unreadable schema is an error, not an absent one - otherwise a typo silently
+   restores permissive validation.
+10. **Manifest paths are confined at read time, not just at parse time.** Use
+    `Manifest.resolve_path`; never join a manifest path by hand.
 
 ---
 
@@ -85,6 +101,8 @@ make check     # exactly what CI runs: lint, typecheck, test, schema drift
 | `make typecheck` | `mypy` strict |
 | `make test` | `pytest` with branch coverage |
 | `make schema` | regenerate the committed JSON Schema |
+
+Plugins: `uv run dps plugins list` / `show NAME` / `lint`.
 
 Single test: `uv run pytest tests/unit/core/test_project.py::TestDerivations::test_with_component_revalidates`
 
@@ -114,12 +132,15 @@ See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-docume
 
 ---
 
-## Upcoming milestone: M2 - Plugin SDK
+## Upcoming milestone: M3 - Validation
 
-Plugin discovery through entry points, plugin metadata and lifecycle, and a real implementation of
-`dps.core.ports.settings_schema.SettingsSchemaResolver` to replace `PermissiveSettingsResolver`.
+Compatibility rules that explain *why* an architecture is invalid, not just that it is. The
+capability-module contract reserved in M2 (`python_module` / `PluginRules` / `RULES_FACTORY`) is
+loaded here, so a plugin's own validation rules join the core's structural invariants. The
+remaining reference plugins (dbt, then Airflow, then Kafka per the proof-stack phasing) land
+alongside this milestone, giving the rules real subjects to reason about; `plugins/postgres`
+already exists.
 
-**Open question requiring an ADR before implementation:** how a plugin declares its settings
-schema. JSON Schema is best for interoperability (editors, frontend form generation); a
-plugin-supplied Pydantic model is better Python ergonomics. They are not exclusive. This decision
-determines what writing a plugin feels like, so it should not be improvised.
+Two things to get right when loading capability modules: an import failure must be a reported load
+failure like any other rather than an exception that aborts validation, and the `PluginRules`
+conformance check must produce a message better than an `AttributeError` at call time.

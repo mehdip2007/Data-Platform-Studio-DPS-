@@ -1,0 +1,185 @@
+"""The ``dps`` command-line interface.
+
+The CLI is the outermost layer of the architecture (ADR-0001). It wires user input to the plugin
+SDK's registry and the core's model, and it prints results. No business logic lives here.
+
+Subcommands:
+
+- ``dps plugins list``      - discovered plugins, their source, and any shadowing.
+- ``dps plugins show NAME`` - one plugin's manifest.
+- ``dps plugins lint``      - problems: plugins that failed to load, and non-fatal warnings.
+
+The interface is deliberately stdlib-only (``argparse``) to keep the dependency surface minimal.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from dps.plugin_sdk.registry import Registry
+from dps.plugin_sdk.sources import EntryPointSource, FilesystemSource, PluginSource
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+__all__ = ["main"]
+
+
+def main(argv: Sequence[str] | None = None, registry: Registry | None = None) -> int:
+    """Entry point for the ``dps`` command.
+
+    Args:
+        argv: Command-line arguments, excluding the program name. ``None`` means ``sys.argv[1:]``.
+        registry: An explicit registry, bypassing discovery configuration. The injection seam that
+            lets the CLI be tested without depending on what happens to be installed on the
+            machine running the tests.
+
+    Returns:
+        A process exit code.
+    """
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+
+    if args.command == "plugins":
+        return _run_plugins(args, registry)
+
+    parser.print_help()
+    return 0
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
+        "--plugin-path",
+        action="append",
+        metavar="DIR",
+        default=[],
+        help="Additional directory to search, ahead of the defaults. Repeatable.",
+    )
+    common.add_argument(
+        "--strict-plugins",
+        action="store_true",
+        help="Fail on plugin load failures and on name conflicts between sources (for CI).",
+    )
+
+    parser = argparse.ArgumentParser(
+        prog="dps",
+        description="Data Platform Studio: design, validate, and generate data platforms.",
+    )
+    subparsers = parser.add_subparsers(dest="command")
+
+    plugins = subparsers.add_parser("plugins", help="Discover and inspect plugins.")
+    plugins_sub = plugins.add_subparsers(dest="plugins_command", required=True)
+
+    plugins_sub.add_parser("list", parents=[common], help="List discovered plugins.")
+    plugins_sub.add_parser("lint", parents=[common], help="Report plugin problems.")
+    show = plugins_sub.add_parser("show", parents=[common], help="Show one plugin's manifest.")
+    show.add_argument("name", help="The plugin name (Component.technology value).")
+
+    return parser
+
+
+def _sources_for(args: argparse.Namespace) -> list[PluginSource]:
+    """Build the discovery sources the flags ask for, in precedence order.
+
+    ``--plugin-path`` entries are searched before the defaults, and filesystem before entry
+    points, so a locally checked-out plugin overrides an installed one.
+    """
+    paths = [Path(p) for p in args.plugin_path]
+    return [FilesystemSource(paths), EntryPointSource()]
+
+
+def _registry_for(args: argparse.Namespace) -> Registry:
+    return Registry(sources=_sources_for(args), strict=args.strict_plugins)
+
+
+def _run_plugins(args: argparse.Namespace, registry: Registry | None) -> int:
+    registry = registry if registry is not None else _registry_for(args)
+    try:
+        registry.load()
+    # Top-level CLI boundary: report the problem, never show a user a traceback.
+    except Exception as exc:
+        print(f"dps: {exc}", file=sys.stderr)
+        return 1
+
+    if args.plugins_command == "list":
+        return _print_plugin_list(registry)
+    if args.plugins_command == "lint":
+        return _print_plugin_lint(registry)
+    return _print_plugin_show(registry, args.name)
+
+
+def _print_plugin_list(registry: Registry) -> int:
+    plugins = registry.plugins()
+    if not plugins:
+        print("No plugins discovered.")
+        print(
+            "DPS looks in --plugin-path, ./plugins/, ~/.dps/plugins/, $DPS_PLUGIN_PATH, and "
+            "installed entry points."
+        )
+    else:
+        name_width = max(len(p.manifest.name) for p in plugins)
+        for plugin in plugins:
+            shadowed = ""
+            if plugin.shadowed_by:
+                shadowed = f"  (shadowed by: {', '.join(plugin.shadowed_by)})"
+            print(f"{plugin.manifest.name:<{name_width}}  {plugin.manifest.category}{shadowed}")
+            print(f"{'':<{name_width}}  source: {plugin.source}")
+
+    _report_problems(registry)
+    return 0
+
+
+def _print_plugin_lint(registry: Registry) -> int:
+    """Report every problem, and exit non-zero if there was one."""
+    problems = _report_problems(registry)
+    if problems == 0:
+        print(f"{len(registry)} plugin(s) discovered, no problems found.")
+        return 0
+    return 1
+
+
+def _report_problems(registry: Registry) -> int:
+    """Print load failures and warnings to stderr. Returns how many were printed."""
+    failures = registry.load_failures()
+    warned = [p for p in registry.plugins() if p.warnings]
+    for failure in failures:
+        print(f"dps: plugin not loaded: {failure}", file=sys.stderr)
+    for plugin in warned:
+        for warning in plugin.warnings:
+            print(f"dps: {plugin.manifest.name}: {warning}", file=sys.stderr)
+    return len(failures) + sum(len(p.warnings) for p in warned)
+
+
+def _print_plugin_show(registry: Registry, name: str) -> int:
+    plugin = registry.get(name)
+    if plugin is None:
+        print(f"dps: no plugin named {name!r}.", file=sys.stderr)
+        return 1
+
+    manifest = plugin.manifest
+    print(f"name: {manifest.name}")
+    print(f"version: {manifest.version}")
+    print(f"manifest_version: {manifest.manifest_version}")
+    print(f"category: {manifest.category}")
+    if manifest.profile_raw is not None:
+        known = "" if manifest.profile is not None else "  (unknown, treated as no hint)"
+        print(f"profile: {manifest.profile_raw}{known}")
+    if manifest.requires_dps is not None:
+        print(f"requires_dps: {manifest.requires_dps}")
+    if manifest.has_settings_schema:
+        source = manifest.settings_schema_path or "(inline)"
+        print(f"settings_schema: {source}")
+    if manifest.python_module is not None:
+        print(f"python_module: {manifest.python_module}")
+    if manifest.templates:
+        print("templates:")
+        for target, path in sorted(manifest.templates.items()):
+            print(f"  {target}: {path}")
+    print(f"source: {plugin.source}")
+    if plugin.shadowed_by:
+        print(f"shadowed_by: {', '.join(plugin.shadowed_by)}")
+    return 0

@@ -4,6 +4,99 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Milestone **M2 - Plugin SDK**.
+
+### Added
+
+**Plugin SDK** (`dps-plugin-sdk`)
+
+- New workspace package `dps-plugin-sdk` (distribution `dps-plugin-sdk`, import package
+  `dps.plugin_sdk`), depending on `dps-core` and `jsonschema`. The `jsonschema` dependency lives in
+  the SDK, not in the core, to keep the core dependency-light (ADR-0002, ADR-0006).
+- **Plugin manifest** (`plugin.yaml`): the authors' contract. Versioned (`manifest_version: 1`),
+  with strict `category` validation, an open-enum `profile`, forward-compat `requires_dps`,
+  inline-or-path `settings_schema`, reserved `python_module`, and path-referenced `templates`.
+  Path confinement is field-agnostic: every path-referenced field resolves inside the plugin
+  directory, rejecting `..`, absolute paths, and escaping symlinks.
+- **Discovery**, one model and two locations behind a single `PluginSource`:
+  `FilesystemSource` (scans `./plugins/`, `~/.dps/plugins/`, `$DPS_PLUGIN_PATH`) and
+  `EntryPointSource` (reads the `dps.plugins` entry-point group).
+- **Registry**: collects plugins from sources, resolves conflicts (filesystem wins, loudly - never
+  silent), and implements the two core ports - `SettingsSchemaResolver` (real settings validation
+  via JSON Schema, replacing `PermissiveSettingsResolver`) and `TechnologyCatalog` (projects a
+  plugin to a `TechnologyProfile` for the recommendation/validation engines). `--strict-plugins`
+  turns shadowing into a hard error for CI determinism.
+- **Capability module contract**: the `PluginRules` Protocol and `get_rules()` factory, reserved in
+  M2 (loading implemented in M3, the validation milestone). Validation-only - no lifecycle hooks.
+- **Never silent**: a broken manifest, an unimportable entry point, a path-escape rejection or an
+  unreadable settings schema becomes a reported `PluginLoadFailure` rather than a skipped plugin.
+  A declared-but-unreadable schema is an error, not an absent schema - otherwise a typo in a
+  filename would silently restore permissive validation for one technology.
+- **`requires_dps` is enforced**, not merely recorded: a PEP 440 specifier checked against the
+  running DPS, refusing a plugin that needs a newer build with a message that says so.
+- Structured error hierarchy (`PluginSdkError`, `InvalidManifestError`, `UnknownCategoryError`,
+  `ManifestPathEscapeError`, `InvalidSettingsSchemaError`, `IncompatiblePluginError`,
+  `StrictModeError`, `DuplicatePluginError`), each explaining *why*.
+- `plugins/postgres`, the reference plugin: a manifest and a settings schema, no Python at all.
+  Pinned by the integration suite, so it cannot drift from the code.
+
+**CLI** (`dps-cli`)
+
+- New workspace package `dps-cli` (distribution `dps-cli`, import package `dps.cli`), depending on
+  `dps-core` and `dps-plugin-sdk`. Ships the `dps` command via `[project.scripts]`.
+- `dps plugins list` - discovered plugins, their source, and any shadowing. Load failures and
+  warnings are reported on stderr.
+- `dps plugins show NAME` - one plugin's manifest.
+- `dps plugins lint` - every load failure and warning, exiting non-zero if there was one. This is
+  the reporting ADR-0006 relies on to keep the open `profile` enum from fragmenting unnoticed.
+- `--plugin-path DIR` (repeatable) and `--strict-plugins` on every subcommand. Strict mode covers
+  load failures as well as name conflicts.
+
+**Core** (`dps-core`)
+
+- `StackCategory` gains `DATA_QUALITY` (ADR-0007). The honest home for separately-deployed quality
+  services (Great Expectations, Soda). dbt tests are a capability of the dbt plugin, not a
+  data-quality component.
+- New port `TechnologyCatalog` and value types `TechnologyProfile` and `DeploymentProfile` (open
+  enum: `oltp`, `olap`). Core knows a *projection* of a plugin, never a plugin itself (ADR-0006).
+  `PermissiveTechnologyCatalog` is the default until the registry is wired in.
+
+**Architecture**
+
+- ADR-0006: Plugin discovery, manifest, and capability model.
+- ADR-0007: Add `DATA_QUALITY` to `StackCategory`.
+
+**Documentation**
+
+- `docs/plugin-sdk/` and `docs/cli/`, each with the mandated six documents.
+- ADR-0006 gains an "Implementation notes (M2)" section recording what building it revealed:
+  strict mode's widened scope, twice-checked path confinement, unreadable schemas as errors, and
+  retained `profile_raw`.
+
+### Changed
+
+- `make test` enforces the coverage floor **per package** as well as in total. A single global
+  floor let `dps.core` at 100% mask `dps.plugin_sdk.sources` at 55%, and the gate stayed green.
+
+### Fixed
+
+Found by review before release, so no released version carries them:
+
+- Filesystem-vs-filesystem plugin precedence sorted alphabetically by absolute path, so
+  `~/.dps/plugins` beat a project-local `./plugins` - backwards from the reason filesystem
+  discovery exists. Precedence now follows search-path order via a stable sort on `PluginOrigin`.
+- Path confinement was checked when the manifest was parsed but not when a path was read, leaving
+  a window in which a symlink swapped afterwards escaped the plugin directory.
+- `validate_settings` returned "no problems" for an unknown technology, so a typo in
+  `Component.technology` read as success. It now returns an issue.
+
+### Notes
+
+345 tests, 98% branch coverage, enforced per package. Three distributions in one uv workspace
+(`dps-core`, `dps-plugin-sdk`, `dps-cli`), all under the `dps` PEP 420 namespace.
+
 ## [0.2.0] - 2026-08-02
 
 Milestone **M1 - Canonical Project Model**, together with the toolchain M0 left unfinished.

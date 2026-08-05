@@ -35,7 +35,7 @@ not the same language. Comparison belongs to the owning plugin.
 A plugin cannot add a `StackCategory` or a `ConnectionRole`. This is intentional: the validation,
 recommendation and diagram engines all reason over these values, and an open vocabulary would mean
 each of them has to handle values it has never seen. If a technology genuinely does not fit the
-thirteen categories, that is a signal to discuss the vocabulary, not to extend it locally.
+fourteen categories, that is a signal to discuss the vocabulary, not to extend it locally.
 
 ### Every connection implies startup ordering
 
