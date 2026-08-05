@@ -7,8 +7,8 @@ falls here before building something that depends on a milestone that has not ha
 |---|---|---|---|
 | **M0** | Governance | ✅ Done (0.2.0) | Repository structure, ADR discipline, toolchain, CI, quality gates |
 | **M1** | Project Model | ✅ Done (0.2.0) | Canonical Project Model, file format, schema versioning, plugin seam |
-| **M2** | Plugin SDK | ▶ Next | Plugin discovery, metadata, settings schemas, the first real plugins |
-| **M3** | Validation | Planned | Compatibility rules that explain *why* an architecture is invalid |
+| **M2** | Plugin SDK | ✅ Done (unreleased) | Plugin discovery, manifest, registry, settings schemas, CLI |
+| **M3** | Validation | ▶ Next | Compatibility rules that explain *why* an architecture is invalid |
 | **M4** | Recommendation | Planned | Deterministic rule engine, then the AI architectural advisor |
 | **M5** | Artifact Generator | Planned | Jinja2 templates: Compose, Helm, Terraform, dbt, DAGs, docs, diagrams |
 | **M6** | Backend | Planned | FastAPI service, PostgreSQL persistence, project versioning |
@@ -39,24 +39,34 @@ topology view (startup order, cycle detection), a generated and CI-enforced JSON
 [docs/project-model/](docs/project-model/overview.md) and
 [ADR-0003](docs/architecture/ADR/ADR-0003-canonical-project-model.md).
 
-## Next: M2 - Plugin SDK
+### M2 - Plugin SDK (unreleased)
 
-Every supported technology becomes an isolated plugin owning its own metadata, questions,
-validation rules, dependencies, templates, documentation, starter code and health checks. No
-technology-specific logic belongs in the core.
+Every supported technology becomes an isolated plugin owning its own metadata and settings schema.
+No technology-specific logic belongs in the core.
 
-Scope:
+The Plugin SDK ships as `dps-plugin-sdk` (manifest parsing, discovery, registry) and `dps-cli` (the
+`dps` command). A plugin is a directory with a `plugin.yaml` manifest, discoverable from the
+filesystem or from installed entry points. The registry implements the core's `SettingsSchemaResolver`
+(replacing the permissive default) and the new `TechnologyCatalog` port, so the recommendation and
+validation engines can ask about a technology without the core ever importing a plugin. Conflict
+resolution is "filesystem wins, loudly"; `--strict-plugins` turns shadowing into a hard error for
+CI. The `python_module` capability contract (`PluginRules`) is reserved, loaded in M3.
 
-- Plugin discovery through entry points, so a plugin can live outside this repository
-- Plugin metadata and lifecycle
-- An implementation of `dps.core.ports.settings_schema.SettingsSchemaResolver`, replacing the
-  permissive default
-- How a plugin declares its settings schema - **needs an ADR**; it determines what writing a
-  plugin feels like
-- The first reference plugins, chosen to cover different stack categories
-- A plugin authoring guide
+Scope delivered:
 
-Depends on M1. Blocks M3, M4 and M5, all of which need to ask a plugin what it supports.
+- Plugin discovery through filesystem paths and entry points, behind one `PluginSource` model
+- Plugin manifest (`plugin.yaml`) with versioned shape, strict `category`, open-enum `profile`,
+  `requires_dps` forward-compat, path-referenced settings schemas and templates with path confinement
+- A real `SettingsSchemaResolver` implementation, replacing `PermissiveSettingsResolver`
+- The `dps` CLI: `plugins list`, `plugins show`, `--strict-plugins`
+- ADR-0006 (plugin model) and ADR-0007 (`DATA_QUALITY` category)
+
+Deferred to later milestones: the first reference plugins (Postgres, Airflow, Kafka, dbt) and the
+plugin authoring guide. These land as the proof stack is phased in (Postgres + dbt first).
+
+258 tests, 92% branch coverage. See
+[ADR-0006](docs/architecture/ADR/ADR-0006-plugin-model.md) and
+[ADR-0007](docs/architecture/ADR/ADR-0007-data-quality-category.md).
 
 ## Deferred, with a reason
 

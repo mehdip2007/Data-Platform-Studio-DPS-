@@ -1,5 +1,7 @@
 .DEFAULT_GOAL := help
-.PHONY: help install format lint typecheck test schema schema-check check clean
+.PHONY: help install format lint typecheck test coverage-per-package schema schema-check check clean
+
+COVERAGE_FLOOR := 90
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -21,6 +23,17 @@ typecheck: ## Run mypy in strict mode
 
 test: ## Run the test suite with coverage
 	uv run pytest --cov --cov-report=term-missing
+	@$(MAKE) --no-print-directory coverage-per-package
+
+coverage-per-package: ## Enforce the coverage floor on each package, not just the total
+	@# A single global floor lets a well-tested package hide an untested one: dps.core at 100%
+	@# masked dps.plugin_sdk.sources at 55% and the gate stayed green.
+	@for pkg in core plugin_sdk cli; do \
+		printf '  dps.%-11s ' "$$pkg"; \
+		uv run coverage report --include="*/dps/$$pkg/*" --fail-under=$(COVERAGE_FLOOR) \
+			--format=total 2>/dev/null \
+			|| { echo "FAILED: below the $(COVERAGE_FLOOR)% floor"; exit 1; }; \
+	done
 
 schema: ## Regenerate the committed JSON Schema for the project format
 	uv run python scripts/generate_schema.py

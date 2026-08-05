@@ -10,5 +10,19 @@ from dps.core.ports.settings_schema import (
     SettingsIssue,
     SettingsSchemaResolver,
 )
+from dps.core.ports.technology_catalog import (
+    DeploymentProfile,
+    PermissiveTechnologyCatalog,
+    TechnologyCatalog,
+    TechnologyProfile,
+)
 
-__all__ = ["PermissiveSettingsResolver", "SettingsIssue", "SettingsSchemaResolver"]
+__all__ = [
+    "DeploymentProfile",
+    "PermissiveSettingsResolver",
+    "PermissiveTechnologyCatalog",
+    "SettingsIssue",
+    "SettingsSchemaResolver",
+    "TechnologyCatalog",
+    "TechnologyProfile",
+]

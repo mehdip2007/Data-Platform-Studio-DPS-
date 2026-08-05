@@ -45,7 +45,9 @@ jobs:
       - run: uv python install ${{ matrix.python-version }}
       - run: uv sync --python ${{ matrix.python-version }}
       - name: Test
-        run: uv run pytest --cov --cov-report=term-missing
+        # `make test` also enforces the per-package coverage floor, so a
+        # well-covered package cannot mask an untested one.
+        run: make test
 
   schema:
     name: Project schema is in sync

@@ -353,7 +353,8 @@
         "monitoring",
         "observability",
         "security",
-        "machine-learning"
+        "machine-learning",
+        "data-quality"
       ],
       "title": "StackCategory",
       "type": "string"
