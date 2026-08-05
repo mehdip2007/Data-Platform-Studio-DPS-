@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dps.dev/plugins/postgres/settings.json",
+  "title": "PostgreSQL component settings",
+  "description": "Everything DPS lets you configure about a Postgres component. The core never reads any of it; this schema is the whole of what the plugin promises about the shape.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "max_connections": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000,
+      "default": 100,
+      "description": "Concurrent client connections the server will accept."
+    },
+    "shared_buffers_mb": {
+      "type": "integer",
+      "minimum": 16,
+      "default": 128,
+      "description": "Shared memory buffer size in mebibytes. Conventionally about a quarter of the component's memory."
+    },
+    "wal_level": {
+      "type": "string",
+      "enum": ["minimal", "replica", "logical"],
+      "default": "replica",
+      "description": "Write-ahead log detail. 'logical' is required for logical replication and CDC."
+    },
+    "max_replication_slots": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "Replication slots to reserve. Must be at least one when wal_level is 'logical'."
+    },
+    "extensions": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+      "uniqueItems": true,
+      "default": [],
+      "description": "Extensions to create on startup, e.g. pgcrypto or postgis."
+    },
+    "timezone": {
+      "type": "string",
+      "default": "UTC",
+      "description": "Server timezone."
+    }
+  },
+  "if": {
+    "properties": { "wal_level": { "const": "logical" } },
+    "required": ["wal_level"]
+  },
+  "then": {
+    "properties": { "max_replication_slots": { "minimum": 1 } },
+    "required": ["max_replication_slots"]
+  }
+}

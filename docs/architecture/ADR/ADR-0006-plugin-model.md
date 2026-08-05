@@ -300,6 +300,32 @@ surface honest about what M2 and M3 actually need.
   distribution reach. The alternative - one path - narrows the audience more than the extra path
   costs.
 
+## Implementation notes (M2)
+
+Recorded here rather than in a superseding ADR, because none of it reverses a decision above - it
+is what building the thing revealed about how the decisions cash out. Anything that *changes* a
+decision still needs a new ADR.
+
+**`--strict-plugins` covers load failures as well as name conflicts.** The Decision above scopes it
+to shadowing. Implementation showed the two belong together: a broken plugin and an ambiguous
+plugin set are the same problem for CI, which wants the build to fail rather than to proceed with
+a plugin set that is not what the author intended. The interactive default is unchanged - both are
+reported, neither is fatal.
+
+**Confinement is checked twice, not once.** Checking only when the manifest is parsed leaves a
+window in which a symlink swapped afterwards escapes the plugin directory. `Manifest.resolve_path`
+re-checks at every read, and callers are forbidden from joining paths themselves.
+
+**A declared-but-unreadable settings schema is an error.** The Decision says settings are validated
+against the plugin's schema; it did not say what happens when the schema cannot be read. Treating
+it as "no schema" makes it indistinguishable from a plugin that declares none, which would let a
+typo in a filename silently restore permissive behaviour for one technology. It is a reported load
+failure instead.
+
+**Unknown `profile` slugs are retained, not discarded.** The open enum is justified above by
+`dps plugins lint` reporting the fragmentation it permits. That reporting is only possible if the
+raw slug survives parsing, so `Manifest.profile_raw` keeps it alongside the resolved member.
+
 ## Future considerations
 
 - **`manifest_version: 2`.** Arrives when a field has to change shape rather than be added. Until

@@ -29,7 +29,8 @@ updated at the end of every milestone and is the fastest way to recover context.
   entry points. The registry implements `SettingsSchemaResolver` (real validation via JSON Schema)
   and the new `TechnologyCatalog` port. Conflict resolution is filesystem-wins-loud;
   `--strict-plugins` for CI. `python_module` (`PluginRules`) reserved for M3.
-  `StackCategory` gained `DATA_QUALITY` (ADR-0007). 258 tests, 92% branch coverage.
+  `StackCategory` gained `DATA_QUALITY` (ADR-0007). The reference plugin is `plugins/postgres`.
+  345 tests, 98% branch coverage, enforced per package.
 
 ### Not yet built
 
@@ -74,6 +75,15 @@ These are settled and recorded. Changing any of them requires a new ADR.
    ([ADR-0004](docs/architecture/ADR/ADR-0004-serialization-and-schema-versioning.md))
 7. **`ruff format` is the formatter; `black` is not used.** Deliberate, recorded deviation from
    the charter. ([ADR-0005](docs/architecture/ADR/ADR-0005-tooling-and-quality-gates.md))
+8. **A plugin is a directory with a `plugin.yaml`.** One model, two locations (filesystem and entry
+   points). The core sees a `TechnologyProfile` projection, never a `Manifest`.
+   ([ADR-0006](docs/architecture/ADR/ADR-0006-plugin-model.md))
+9. **Nothing about plugins fails silently.** A broken manifest, an unimportable entry point, an
+   unreadable settings schema and a shadowed name are all *reported*, never skipped quietly. A
+   declared-but-unreadable schema is an error, not an absent one - otherwise a typo silently
+   restores permissive validation.
+10. **Manifest paths are confined at read time, not just at parse time.** Use
+    `Manifest.resolve_path`; never join a manifest path by hand.
 
 ---
 
@@ -91,6 +101,8 @@ make check     # exactly what CI runs: lint, typecheck, test, schema drift
 | `make typecheck` | `mypy` strict |
 | `make test` | `pytest` with branch coverage |
 | `make schema` | regenerate the committed JSON Schema |
+
+Plugins: `uv run dps plugins list` / `show NAME` / `lint`.
 
 Single test: `uv run pytest tests/unit/core/test_project.py::TestDerivations::test_with_component_revalidates`
 
@@ -123,7 +135,12 @@ See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-docume
 ## Upcoming milestone: M3 - Validation
 
 Compatibility rules that explain *why* an architecture is invalid, not just that it is. The
-capability-module contract reserved in M2 (`python_module` / `PluginRules` / `get_rules()`) is
-loaded here, so a plugin's own validation rules join the core's structural invariants. The first
-reference plugins (Postgres + dbt first, then Airflow, then Kafka per the proof-stack phasing) land
-alongside this milestone, giving the rules real subjects to reason about.
+capability-module contract reserved in M2 (`python_module` / `PluginRules` / `RULES_FACTORY`) is
+loaded here, so a plugin's own validation rules join the core's structural invariants. The
+remaining reference plugins (dbt, then Airflow, then Kafka per the proof-stack phasing) land
+alongside this milestone, giving the rules real subjects to reason about; `plugins/postgres`
+already exists.
+
+Two things to get right when loading capability modules: an import failure must be a reported load
+failure like any other rather than an exception that aborts validation, and the `PluginRules`
+conformance check must produce a message better than an `AttributeError` at call time.

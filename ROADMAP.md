@@ -61,12 +61,37 @@ Scope delivered:
 - The `dps` CLI: `plugins list`, `plugins show`, `--strict-plugins`
 - ADR-0006 (plugin model) and ADR-0007 (`DATA_QUALITY` category)
 
-Deferred to later milestones: the first reference plugins (Postgres, Airflow, Kafka, dbt) and the
-plugin authoring guide. These land as the proof stack is phased in (Postgres + dbt first).
+- `plugins/postgres`, the reference plugin: a manifest and a settings schema, no Python at all,
+  pinned by the integration suite so it cannot drift from the code
+- Module documentation for both new packages, and ADR-0006 / ADR-0007
 
-258 tests, 92% branch coverage. See
+Deferred to later milestones: the remaining reference plugins (dbt, Airflow, Kafka) and the plugin
+authoring guide. These land with M3, when there are validation rules for them to carry - a fourth
+manifest with nothing in it would exercise the same code path and teach nothing new.
+
+345 tests, 98% branch coverage, enforced per package. See
+[docs/plugin-sdk/](docs/plugin-sdk/overview.md), [docs/cli/](docs/cli/overview.md),
 [ADR-0006](docs/architecture/ADR/ADR-0006-plugin-model.md) and
 [ADR-0007](docs/architecture/ADR/ADR-0007-data-quality-category.md).
+
+## Next: M3 - Validation
+
+Compatibility rules that explain *why* an architecture is invalid, not merely that it is - the
+charter's examples: Kafka without consumers, a warehouse without storage, Superset without a SQL
+endpoint, Spark Streaming without checkpoint storage, port and network conflicts.
+
+Scope:
+
+- A rule engine over the project model and its derived graph, with rules as small, independently
+  testable units rather than one validator module
+- Loading the capability contract reserved in M2: `python_module` -> `RULES_FACTORY` ->
+  `PluginRules`, so a plugin contributes its own rules alongside the core's structural invariants
+- The remaining reference plugins (dbt, then Airflow, then Kafka), which give the rules real
+  subjects
+- A validation report that is renderable by both a CLI and a UI, and `dps validate`
+
+Depends on M1 (the graph the rules run over) and M2 (the plugins that contribute them). Blocks M4,
+which needs to know what is wrong before it can suggest a fix.
 
 ## Deferred, with a reason
 
@@ -75,5 +100,8 @@ These are known gaps that are waiting on something specific rather than on time:
 - **Per-environment component overrides** - needs an ADR on merge semantics before it is written
   ([future-work](docs/project-model/future-work.md))
 - **Typed project diffing** - waiting on a concrete consumer, so its shape is not guessed
-- **Publishing `dps-core` to PyPI** - waiting on M2 exercising the model enough to trust its
-  stability
+- **Publishing `dps-core` and `dps-plugin-sdk` to PyPI** - the gate on third-party plugins
+  existing at all, waiting on the manifest format holding still across a few more plugins
+- **The plugin authoring guide** - waiting on a second and third plugin, so it documents what was
+  actually confusing rather than what seems likely to be
+  ([future-work](docs/plugin-sdk/future-work.md))
