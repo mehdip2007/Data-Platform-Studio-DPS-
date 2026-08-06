@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING
 
 import jsonschema
 
-from dps.core.ports.settings_schema import SettingsIssue
+from dps.core.issues import Issue, Severity
 from dps.core.ports.technology_catalog import TechnologyProfile
 from dps.plugin_sdk.errors import (
     DuplicatePluginError,
@@ -216,7 +216,7 @@ class Registry:
 
     def validate_settings(
         self, technology: str, settings: Mapping[str, object]
-    ) -> tuple[SettingsIssue, ...]:
+    ) -> tuple[Issue, ...]:
         """Validate a settings mapping against the owning plugin's JSON Schema.
 
         Returns every issue found (not just the first), so a user can fix a form in one pass.
@@ -227,12 +227,13 @@ class Registry:
         self.load()
         if technology not in self._plugins:
             return (
-                SettingsIssue(
-                    path="",
+                Issue(
+                    rule="settings.unknown-technology",
                     message=(
                         f"no plugin provides technology {technology!r}, so its settings cannot be "
-                        f"validated. Check the spelling, or install the plugin."
+                        f"validated"
                     ),
+                    remedy="Check the spelling, or install the plugin that provides it.",
                 ),
             )
         schema = self._schemas.get(technology)
@@ -244,10 +245,12 @@ class Registry:
             key=lambda e: [str(segment) for segment in e.absolute_path],
         )
         return tuple(
-            SettingsIssue(
-                path=_settings_path(error.absolute_path),
+            Issue(
+                rule="settings.schema",
                 message=error.message,
-                severity="error",
+                severity=Severity.ERROR,
+                remedy=f"See the settings schema for {technology!r}: dps plugins show {technology}",
+                path=_settings_path(error.absolute_path),
             )
             for error in errors
         )

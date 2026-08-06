@@ -5,6 +5,7 @@ outer layers implement, and it depends on nothing else inside DPS - not the back
 frontend, not any plugin. See ADR-0001 and ADR-0003.
 """
 
+from dps.core.issues import Issue, Severity
 from dps.core.model import (
     SCHEMA_VERSION,
     Component,
@@ -32,11 +33,13 @@ __all__ = [
     "Environment",
     "EnvironmentKind",
     "ExposureKind",
+    "Issue",
     "PortBinding",
     "Project",
     "ProjectGraph",
     "ResourceRequest",
     "SecretRef",
+    "Severity",
     "StackCategory",
     "Volume",
     "__version__",
