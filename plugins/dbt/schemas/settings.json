@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dps.dev/plugins/dbt/settings.json",
+  "title": "dbt component settings",
+  "description": "What DPS lets you configure about a dbt component. The core never reads any of it.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "target": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "default": "dev",
+      "description": "The profiles.yml target to run against."
+    },
+    "threads": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64,
+      "default": 4,
+      "description": "Models dbt will build concurrently."
+    },
+    "models_path": {
+      "type": "string",
+      "minLength": 1,
+      "default": "models",
+      "description": "Path to the models directory within the dbt project."
+    },
+    "materialization": {
+      "type": "string",
+      "enum": [
+        "view",
+        "table",
+        "incremental",
+        "ephemeral"
+      ],
+      "default": "view",
+      "description": "Default materialization for models that do not specify one."
+    },
+    "full_refresh": {
+      "type": "boolean",
+      "default": false,
+      "description": "Rebuild incremental models from scratch on every run."
+    }
+  }
+}

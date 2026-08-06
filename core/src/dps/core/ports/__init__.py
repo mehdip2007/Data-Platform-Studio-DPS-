@@ -5,9 +5,14 @@ may import from ``backend``, ``frontend`` or ``plugins`` - that is the whole poi
 See ADR-0001.
 """
 
+from dps.core.ports.component_rules import (
+    ComponentRuleProvider,
+    NoComponentRules,
+    RuleContext,
+    context_for,
+)
 from dps.core.ports.settings_schema import (
     PermissiveSettingsResolver,
-    SettingsIssue,
     SettingsSchemaResolver,
 )
 from dps.core.ports.technology_catalog import (
@@ -18,11 +23,14 @@ from dps.core.ports.technology_catalog import (
 )
 
 __all__ = [
+    "ComponentRuleProvider",
     "DeploymentProfile",
+    "NoComponentRules",
     "PermissiveSettingsResolver",
     "PermissiveTechnologyCatalog",
-    "SettingsIssue",
+    "RuleContext",
     "SettingsSchemaResolver",
     "TechnologyCatalog",
     "TechnologyProfile",
+    "context_for",
 ]

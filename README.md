@@ -9,8 +9,8 @@ DAGs, diagrams and documentation.
 
 Everything is derived from one Canonical Project Model. Nothing bypasses it.
 
-> **Status: early.** Milestones M1 and M2 are complete: the Canonical Project Model and its file
-> format, and the Plugin SDK with the `dps` command. There is no UI, no API, no validation engine
+> **Status: early.** Milestones M1-M3 are complete: the Canonical Project Model and its file
+> format, the Plugin SDK with the `dps` command, and the validation engine. There is no UI, no API
 > and no generator yet. See [ROADMAP.md](ROADMAP.md).
 
 ## Quickstart
@@ -65,6 +65,24 @@ DPS looks in `--plugin-path`, `./plugins/`, `~/.dps/plugins/`, `$DPS_PLUGIN_PATH
 `dps.plugins` entry points of installed distributions. See
 [docs/plugin-sdk/](docs/plugin-sdk/overview.md).
 
+### Validation
+
+```bash
+uv run dps validate docs/examples/minimal-lakehouse.yaml
+```
+
+```
+kafka
+  W  deps.streaming-without-consumer
+     'kafka' is a streaming component with no consumer, so the events it carries are never
+     read and the data goes nowhere
+     -> Add a component that reads-from it, or remove it if nothing needs it.
+```
+
+Every issue says what is wrong, **why it matters**, and what to do about it. Cycles, host-port
+conflicts and unknown technologies are errors; an incomplete architecture produces warnings, not
+failures. See [docs/validation/](docs/validation/overview.md).
+
 ## Development
 
 ```bash
@@ -107,6 +125,7 @@ uv run pre-commit install
 ```
 core/            dps-core: the Canonical Project Model and the ports outer layers implement
 dps-plugin-sdk/  dps-plugin-sdk: plugin manifest, discovery, and registry
+dps-validation/  dps-validation: the rules that explain why an architecture is wrong
 dps-cli/         dps-cli: the `dps` command
 plugins/         one isolated plugin per supported technology
 backend/         FastAPI service                                        (M6)
@@ -133,6 +152,7 @@ layer implements it.
 | [ADRs](docs/architecture/ADR/README.md) | Every architectural decision, and why |
 | [Project Model](docs/project-model/overview.md) | The module that everything else reads from |
 | [Plugin SDK](docs/plugin-sdk/overview.md) | Writing, distributing and discovering plugins |
+| [Validation](docs/validation/overview.md) | The rules, and how to add one |
 | [CLI](docs/cli/overview.md) | The `dps` command |
 
 ## License

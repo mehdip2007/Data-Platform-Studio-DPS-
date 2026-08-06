@@ -6,9 +6,59 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-Milestone **M2 - Plugin SDK**.
+Milestones **M2 - Plugin SDK** and **M3 - Validation**.
 
 ### Added
+
+**Validation engine** (`dps-validation`)
+
+- New workspace package, depending on `dps-core` **only**. Settings schemas and
+  plugin-contributed rules arrive through ports the core declares and the plugin registry
+  implements, which is what makes those ports load-bearing rather than ceremonial (ADR-0008).
+- Eleven rules across structure (`graph.cycle`, `graph.isolated-component`), layers (the
+  category-level `deps.*` set), host ports, technologies and settings, plus whatever plugins
+  contribute. Each is a small, independently testable object with a stable id.
+- The charter's examples turn out not to be about technologies: "Kafka without consumers" is *a
+  streaming component with no inbound reader*, equally true of Kinesis and Pulsar. Keyed on
+  `StackCategory`, they work before any plugin exists. There is deliberately no
+  `rules/postgres.py` - the deviation from the charter's layout is recorded in ADR-0008.
+- `ValidationReport`, sorted deterministically so it can be diffed and asserted on.
+- A rule that raises becomes an `engine.rule-failed` issue rather than taking down the run -
+  including one that raises lazily from a generator.
+- Severity policy: errors mean generation would be broken; an incomplete architecture produces
+  warnings, because an engine that errors on every unfinished edge gets routed around.
+
+**Capability modules** (`dps-plugin-sdk`)
+
+- `python_module` is now loaded. Resolution prefers `<plugin_dir>/<module>.py`, falling back to an
+  installed module - so code is not a privilege of pip-installed plugins and "a plugin is a
+  directory" survives (ADR-0009).
+- `PluginRules.validate` widened to take a `RuleContext` carrying the project, its graph and the
+  catalog. The contract ADR-0006 reserved was component-only, which would have made plugins unable
+  to say anything about their neighbours.
+- Six distinct failure modes, each with its own message. At the registry boundary they become
+  issues attributed to the component, never exceptions.
+- `plugins/dbt`, the second reference plugin and the first with code.
+
+**CLI**
+
+- `dps validate [FILE]` - issues grouped by component, remedy on its own line, exit 1 on errors.
+  `--warnings-as-errors` for CI.
+
+**Core**
+
+- `dps.core.issues` with `Issue` and `Severity`: one vocabulary for "something is wrong with this
+  project", shared by the settings port, the engine, plugin rules and the CLI. `SettingsIssue`
+  folds into it.
+- `ProjectGraph.cycle()`, returning the cycle as data rather than requiring a caught exception.
+- `ComponentRuleProvider` port, plus `RuleContext` and `NoComponentRules`.
+
+**Architecture**
+
+- ADR-0008: the validation engine.
+- ADR-0009: the capability module contract, superseding that section of ADR-0006.
+
+### Added (M2)
 
 **Plugin SDK** (`dps-plugin-sdk`)
 
@@ -94,8 +144,10 @@ Found by review before release, so no released version carries them:
 
 ### Notes
 
-345 tests, 98% branch coverage, enforced per package. Three distributions in one uv workspace
-(`dps-core`, `dps-plugin-sdk`, `dps-cli`), all under the `dps` PEP 420 namespace.
+510 tests, 99% branch coverage, enforced per package. Four distributions in one uv workspace
+(`dps-core`, `dps-plugin-sdk`, `dps-validation`, `dps-cli`), all under the `dps` PEP 420
+namespace. The test tree is now a package, so shared builders are imported and type-checked like
+any other module.
 
 ## [0.2.0] - 2026-08-02
 

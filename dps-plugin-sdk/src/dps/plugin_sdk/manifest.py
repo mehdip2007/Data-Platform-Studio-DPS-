@@ -30,6 +30,7 @@ are the on-disk contract - and hands out resolved paths only through the confini
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -54,6 +55,11 @@ __all__ = ["MANIFEST_VERSION", "Manifest", "load_manifest"]
 #: The manifest format version this SDK understands. Adding a field is backward-compatible and does
 #: not bump this; it bumps only when a field changes shape. See ADR-0006.
 MANIFEST_VERSION: int = 1
+
+#: A capability module is named the way Python names a module: dotted identifiers. Validating
+#: the shape here means `python_module: ../evil` is refused as the nonsense it is, rather than
+#: being mangled into a path and caught later by confinement with a confusing message.
+_MODULE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,7 +191,7 @@ def load_manifest(plugin_dir: Path) -> Manifest:
     # --- optional fields ---------------------------------------------------
     profile, profile_raw = _parse_profile(raw.get("profile"), plugin_dir)
     requires_dps = _optional_str(raw.get("requires_dps"), "requires_dps", plugin_dir)
-    python_module = _optional_str(raw.get("python_module"), "python_module", plugin_dir)
+    python_module = _parse_python_module(raw.get("python_module"), plugin_dir)
     templates = _parse_templates(raw.get("templates"), plugin_dir)
     settings_schema_path, settings_schema_inline = _parse_settings_schema(
         raw.get("settings_schema"), plugin_dir
@@ -267,6 +273,21 @@ def _check_requires_dps(name: str, requires_dps: str | None, plugin_dir: Path) -
         return
     if not specifier.contains(current, prereleases=True):
         raise IncompatiblePluginError(name, requires_dps, dps_version)
+
+
+def _parse_python_module(value: object, plugin_dir: Path) -> str | None:
+    """Parse ``python_module``, requiring a dotted Python module name."""
+    dotted = _optional_str(value, "python_module", plugin_dir)
+    if dotted is None:
+        return None
+    if not _MODULE_NAME.match(dotted):
+        raise InvalidManifestError(
+            plugin_dir,
+            f"field 'python_module' must be a dotted Python module name, got {dotted!r}. It "
+            f"names a module inside the plugin directory (e.g. 'rules' for rules.py), or an "
+            f"installed one.",
+        )
+    return dotted
 
 
 def _parse_profile(value: object, plugin_dir: Path) -> tuple[DeploymentProfile | None, str | None]:

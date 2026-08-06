@@ -11,7 +11,9 @@ settings validation - a dependency deliberately kept out of the core. See ADR-00
 
 from __future__ import annotations
 
+from dps.plugin_sdk.capability import load_plugin_rules
 from dps.plugin_sdk.errors import (
+    CapabilityModuleError,
     DuplicatePluginError,
     IncompatiblePluginError,
     InvalidManifestError,
@@ -39,6 +41,7 @@ __version__ = "0.2.0"
 __all__ = [
     "MANIFEST_VERSION",
     "RULES_FACTORY",
+    "CapabilityModuleError",
     "DiscoveredPlugin",
     "DiscoveryItem",
     "DuplicatePluginError",
@@ -60,4 +63,5 @@ __all__ = [
     "UnknownCategoryError",
     "__version__",
     "load_manifest",
+    "load_plugin_rules",
 ]

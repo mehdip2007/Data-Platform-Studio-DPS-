@@ -12,8 +12,8 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M3 - Validation (not started) |
-| **Last completed** | M2 - Plugin SDK |
+| **Current phase** | M4 - Recommendation (not started) |
+| **Last completed** | M3 - Validation |
 | **Known technical debt** | None |
 
 ### Completed modules
@@ -31,11 +31,16 @@ updated at the end of every milestone and is the fastest way to recover context.
   `--strict-plugins` for CI. `python_module` (`PluginRules`) reserved for M3.
   `StackCategory` gained `DATA_QUALITY` (ADR-0007). The reference plugin is `plugins/postgres`.
   345 tests, 98% branch coverage, enforced per package.
+- ✅ **Validation Engine** (M3) - `dps-validation`, depending on `dps-core` only. Eleven rules
+  over structure, layers, ports, technologies and settings, plus whatever plugins contribute.
+  `dps validate`. Capability modules (`python_module`) are loaded, so a plugin's own rules
+  run - `plugins/dbt` is the reference. `Issue` is now one vocabulary shared by every layer.
+  510 tests, 99% branch coverage.
 
 ### Not yet built
 
-Validation rules (M3), recommendation (M4), generators (M5), backend and persistence (M6), any
-frontend (M7, M8), deployment (M9).
+Recommendation (M4), generators (M5), backend and persistence (M6), any frontend (M7, M8),
+deployment (M9).
 
 Do not tell a user that any of these exists, and do not build against a milestone that has not
 happened.
@@ -84,6 +89,14 @@ These are settled and recorded. Changing any of them requires a new ADR.
    restores permissive validation.
 10. **Manifest paths are confined at read time, not just at parse time.** Use
     `Manifest.resolve_path`; never join a manifest path by hand.
+11. **The validation engine names no technology.** Rules key on `StackCategory`; anything
+    genuinely technology-specific belongs in that technology's plugin, reached through
+    `ComponentRuleProvider`. There is no `rules/postgres.py`.
+    ([ADR-0008](docs/architecture/ADR/ADR-0008-validation-engine.md))
+12. **A rule returns issues; it never raises to report one.** An exception escaping a rule - or a
+    plugin's rule - is a defect in the rule, reported as an issue, and never stops the run.
+13. **One `Issue` vocabulary** (`dps.core.issues`), shared by the settings port, the engine, plugin
+    rules and the CLI. Do not add a second issue type.
 
 ---
 
@@ -103,6 +116,7 @@ make check     # exactly what CI runs: lint, typecheck, test, schema drift
 | `make schema` | regenerate the committed JSON Schema |
 
 Plugins: `uv run dps plugins list` / `show NAME` / `lint`.
+Validate: `uv run dps validate [FILE]` (`--warnings-as-errors` for CI).
 
 Single test: `uv run pytest tests/unit/core/test_project.py::TestDerivations::test_with_component_revalidates`
 
@@ -132,15 +146,17 @@ See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-docume
 
 ---
 
-## Upcoming milestone: M3 - Validation
+## Upcoming milestone: M4 - Recommendation
 
-Compatibility rules that explain *why* an architecture is invalid, not just that it is. The
-capability-module contract reserved in M2 (`python_module` / `PluginRules` / `RULES_FACTORY`) is
-loaded here, so a plugin's own validation rules join the core's structural invariants. The
-remaining reference plugins (dbt, then Airflow, then Kafka per the proof-stack phasing) land
-alongside this milestone, giving the rules real subjects to reason about; `plugins/postgres`
-already exists.
+Two layers, per the charter: a deterministic rule engine first, then the AI architectural advisor
+on top. The AI never edits deployment files - it proposes changes to the project model, and the
+deterministic layer validates every suggestion.
 
-Two things to get right when loading capability modules: an import failure must be a reported load
-failure like any other rather than an exception that aborts validation, and the `PluginRules`
-conformance check must produce a message better than an `AttributeError` at call time.
+M3 left the input ready. Every `Issue` carries a `remedy` in prose, and several rules know exactly
+what the fix is; M4's job is turning that into a *proposed change to the model* a user can review,
+accept or discard. The immutable model makes the natural shape "derive a candidate project and diff
+it" - which is also the point at which typed project diffing stops being speculative and gets a
+concrete consumer.
+
+Worth settling early: whether a recommendation is a `Project` or a patch. A patch is reviewable one
+change at a time, which is what the AI advisor needs; a whole project is simpler and loses that.

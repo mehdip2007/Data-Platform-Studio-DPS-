@@ -15,6 +15,7 @@ from __future__ import annotations
 from pathlib import Path
 
 __all__ = [
+    "CapabilityModuleError",
     "DuplicatePluginError",
     "IncompatiblePluginError",
     "InvalidManifestError",
@@ -106,6 +107,25 @@ class IncompatiblePluginError(PluginSdkError):
             f"Upgrade DPS, or install a version of the plugin that supports {dps_version}. The "
             f"plugin is not loaded, because a plugin that declares it needs newer DPS may rely on "
             f"a category, field or behaviour this build does not have."
+        )
+
+
+class CapabilityModuleError(PluginSdkError):
+    """A plugin's ``python_module`` could not be turned into usable rules.
+
+    Deliberately specific about *which* of the several things went wrong - the module is missing,
+    it raised on import, it defines no factory, the factory raised, or what it returned does not
+    implement the Protocol. An ``AttributeError`` at call time is not a diagnosis, and the author
+    who has to fix it is usually not the person who sees the message.
+    """
+
+    def __init__(self, plugin_name: str, python_module: str, reason: str) -> None:
+        self.plugin_name = plugin_name
+        self.python_module = python_module
+        self.reason = reason
+        super().__init__(
+            f"Plugin {plugin_name!r} declares python_module {python_module!r}, but its rules "
+            f"could not be loaded: {reason}"
         )
 
 

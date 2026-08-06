@@ -27,9 +27,11 @@ from typing import TYPE_CHECKING
 
 import jsonschema
 
-from dps.core.ports.settings_schema import SettingsIssue
+from dps.core.issues import Issue, Severity
 from dps.core.ports.technology_catalog import TechnologyProfile
+from dps.plugin_sdk.capability import load_plugin_rules
 from dps.plugin_sdk.errors import (
+    CapabilityModuleError,
     DuplicatePluginError,
     InvalidSettingsSchemaError,
     ManifestPathEscapeError,
@@ -48,7 +50,10 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
     from pathlib import Path
 
+    from dps.core.model.component import Component
+    from dps.core.ports.component_rules import RuleContext
     from dps.plugin_sdk.manifest import Manifest
+    from dps.plugin_sdk.rules import PluginRules
 
 __all__ = ["RegisteredPlugin", "Registry"]
 
@@ -100,6 +105,7 @@ class Registry:
         self._plugins: dict[str, RegisteredPlugin] = {}
         self._schemas: dict[str, Mapping[str, object] | None] = {}
         self._failures: list[PluginLoadFailure] = []
+        self._rules: dict[str, PluginRules | None] = {}
         self._loaded = False
 
     # ------------------------------------------------------------------ #
@@ -154,6 +160,7 @@ class Registry:
         self._plugins.clear()
         self._schemas.clear()
         self._failures.clear()
+        self._rules.clear()
         self._loaded = False
         self.load()
 
@@ -216,7 +223,7 @@ class Registry:
 
     def validate_settings(
         self, technology: str, settings: Mapping[str, object]
-    ) -> tuple[SettingsIssue, ...]:
+    ) -> tuple[Issue, ...]:
         """Validate a settings mapping against the owning plugin's JSON Schema.
 
         Returns every issue found (not just the first), so a user can fix a form in one pass.
@@ -227,12 +234,13 @@ class Registry:
         self.load()
         if technology not in self._plugins:
             return (
-                SettingsIssue(
-                    path="",
+                Issue(
+                    rule="settings.unknown-technology",
                     message=(
                         f"no plugin provides technology {technology!r}, so its settings cannot be "
-                        f"validated. Check the spelling, or install the plugin."
+                        f"validated"
                     ),
+                    remedy="Check the spelling, or install the plugin that provides it.",
                 ),
             )
         schema = self._schemas.get(technology)
@@ -244,13 +252,58 @@ class Registry:
             key=lambda e: [str(segment) for segment in e.absolute_path],
         )
         return tuple(
-            SettingsIssue(
-                path=_settings_path(error.absolute_path),
+            Issue(
+                rule="settings.schema",
                 message=error.message,
-                severity="error",
+                severity=Severity.ERROR,
+                remedy=f"See the settings schema for {technology!r}: dps plugins show {technology}",
+                path=_settings_path(error.absolute_path),
             )
             for error in errors
         )
+
+    # ------------------------------------------------------------------ #
+    # ComponentRuleProvider port                                         #
+    # ------------------------------------------------------------------ #
+
+    def issues_for(self, component: Component, context: RuleContext) -> tuple[Issue, ...]:
+        """Run the owning plugin's own rules against a component.
+
+        Never raises. A plugin whose rules will not load, or whose rules throw, is a defect in
+        that plugin - reported as an issue against the component, so the user learns which plugin
+        misbehaved, while validation of the rest of the project continues.
+        """
+        self.load()
+        plugin = self._plugins.get(component.technology)
+        if plugin is None or plugin.manifest.python_module is None:
+            return ()
+
+        try:
+            rules = self._rules_for(plugin.manifest)
+        except CapabilityModuleError as exc:
+            return (_plugin_defect(component, "plugin.rules-unavailable", str(exc)),)
+        if rules is None:  # pragma: no cover - guarded by the python_module check above
+            return ()
+
+        try:
+            produced = rules.validate(component, context)
+        except Exception as exc:
+            return (
+                _plugin_defect(
+                    component,
+                    "plugin.rule-raised",
+                    f"the rules for {component.technology!r} raised "
+                    f"{type(exc).__name__}: {exc}. A rule reports a problem by returning an "
+                    f"issue, not by raising.",
+                ),
+            )
+        return tuple(issue.located(component.id) for issue in produced)
+
+    def _rules_for(self, manifest: Manifest) -> PluginRules | None:
+        """Load and cache a plugin's rules. Raises CapabilityModuleError on any failure."""
+        if manifest.name not in self._rules:
+            self._rules[manifest.name] = load_plugin_rules(manifest)
+        return self._rules[manifest.name]
 
     # ------------------------------------------------------------------ #
     # TechnologyCatalog port                                             #
@@ -297,6 +350,18 @@ class Registry:
                 reason=str(exc),
                 plugin_dir=manifest.plugin_dir,
             )
+
+
+def _plugin_defect(component: Component, rule: str, message: str) -> Issue:
+    """Report a misbehaving plugin as an issue against the component that triggered it."""
+    return Issue(
+        rule=rule,
+        message=message,
+        severity=Severity.ERROR,
+        remedy=f"Report this to the maintainer of the {component.technology!r} plugin, or "
+        f"remove python_module from its manifest to fall back to schema-only validation.",
+        components=(component.id,),
+    )
 
 
 def _read_schema_file(manifest: Manifest, raw_path: str) -> Mapping[str, object]:

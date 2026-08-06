@@ -1,4 +1,4 @@
-"""The seam between the core and the plugin ecosystem.
+"""The seam between the core and a technology's own configuration.
 
 ``Component.settings`` is deliberately opaque to the core (ADR-0003): the core cannot know that a
 Postgres component has ``max_connections`` without importing something that knows about Postgres,
@@ -6,44 +6,24 @@ which would violate the dependency rule of ADR-0001 and make "add a technology" 
 core".
 
 The core therefore declares *what it needs* - the ability to ask whether a settings mapping is
-acceptable for a technology - as a Protocol, and the plugin registry (M2) supplies it. Dependency
+acceptable for a technology - as a Protocol, and the plugin registry supplies it. Dependency
 inversion: the abstraction lives with the consumer, the implementation lives with the plugin.
 
-Until M2 lands, :class:`PermissiveSettingsResolver` is the default. It accepts everything, which
-is honest about the current state: nothing knows enough to reject anything yet.
+:class:`PermissiveSettingsResolver` is the default for a caller with no registry wired in. It
+accepts everything, which is honest: without plugins, nothing knows enough to reject anything.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Any, Literal, Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
+
+from dps.core.issues import Issue
 
 __all__ = [
     "PermissiveSettingsResolver",
-    "SettingsIssue",
     "SettingsSchemaResolver",
 ]
-
-Severity = Literal["error", "warning"]
-
-
-@dataclass(frozen=True, slots=True)
-class SettingsIssue:
-    """One problem found in a component's plugin-owned settings.
-
-    Carries a JSON-pointer-ish ``path`` so a UI can highlight the offending field, and a
-    ``message`` that explains why the value is wrong rather than merely that it is - the same
-    obligation the rest of the system's errors carry.
-    """
-
-    path: str
-    message: str
-    severity: Severity = "error"
-
-    def __str__(self) -> str:
-        location = self.path or "<root>"
-        return f"[{self.severity}] {location}: {self.message}"
 
 
 @runtime_checkable
@@ -62,9 +42,7 @@ class SettingsSchemaResolver(Protocol):
         """
         ...
 
-    def validate_settings(
-        self, technology: str, settings: Mapping[str, Any]
-    ) -> tuple[SettingsIssue, ...]:
+    def validate_settings(self, technology: str, settings: Mapping[str, Any]) -> tuple[Issue, ...]:
         """Check a settings mapping against the owning plugin's rules.
 
         Args:
@@ -74,7 +52,9 @@ class SettingsSchemaResolver(Protocol):
         Returns:
             Every issue found. An empty tuple means the settings are acceptable. Implementations
             report all issues rather than stopping at the first, so a user can fix a form in one
-            pass instead of one field per round-trip.
+            pass instead of one field per round-trip. Issues carry a ``path`` but not a component:
+            the resolver is given settings, not a component, so the caller attributes them with
+            :meth:`Issue.located`.
         """
         ...
 
@@ -82,8 +62,8 @@ class SettingsSchemaResolver(Protocol):
 class PermissiveSettingsResolver:
     """A resolver that knows no technologies and rejects nothing.
 
-    The default until the plugin registry exists (M2). It is a real implementation rather than a
-    ``None`` check scattered through the core, so that call sites can always depend on the port
+    The default when no plugin registry is wired in. It is a real implementation rather than a
+    ``None`` check scattered through the callers, so a call site can always depend on the port
     being present.
     """
 
@@ -102,7 +82,7 @@ class PermissiveSettingsResolver:
         self,
         technology: str,  # noqa: ARG002
         settings: Mapping[str, Any],  # noqa: ARG002
-    ) -> tuple[SettingsIssue, ...]:
+    ) -> tuple[Issue, ...]:
         """Return no issues.
 
         Args:

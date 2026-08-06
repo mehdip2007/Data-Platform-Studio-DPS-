@@ -103,6 +103,41 @@ class ProjectGraph:
             CyclicDependencyError: If the graph contains a cycle, in which case no valid startup
                 order exists. The error names the components involved.
         """
+        ordered, unresolved = self._kahn()
+        if unresolved:
+            raise CyclicDependencyError(self._find_cycle(unresolved))
+        return ordered
+
+    def cycle(self) -> tuple[ComponentId, ...] | None:
+        """Return one dependency cycle, or ``None`` if the graph is acyclic.
+
+        The data counterpart of :meth:`topological_order`. A validation rule needs the cycle
+        *as a value* so it can report which components are involved; catching an exception to
+        obtain data reads badly and makes the rule harder to test.
+
+        Returns:
+            The component ids forming a cycle, first id repeated at the end, or ``None``.
+        """
+        _, unresolved = self._kahn()
+        return self._find_cycle(unresolved) if unresolved else None
+
+    def has_cycle(self) -> bool:
+        """Whether the graph contains a dependency cycle.
+
+        Returns:
+            True if at least one cycle exists.
+        """
+        return self.cycle() is not None
+
+    def _kahn(self) -> tuple[tuple[ComponentId, ...], frozenset[ComponentId]]:
+        """Kahn's algorithm, returning what it ordered and what it could not.
+
+        Ties are broken alphabetically so the order - and therefore every artifact generated from
+        it - is byte-stable across runs and machines.
+
+        Returns:
+            The ordered ids, and the ids no ordering could place because they sit in a cycle.
+        """
         remaining = {node_id: len(self._dependencies[node_id]) for node_id in self._node_ids}
         ready = [node_id for node_id, count in remaining.items() if count == 0]
         heapq.heapify(ready)
@@ -116,25 +151,7 @@ class ProjectGraph:
                 if remaining[dependent] == 0:
                     heapq.heappush(ready, dependent)
 
-        if len(ordered) != len(self._node_ids):
-            unresolved = frozenset(self._node_ids) - frozenset(ordered)
-            raise CyclicDependencyError(self._find_cycle(unresolved))
-        return tuple(ordered)
-
-    def has_cycle(self) -> bool:
-        """Whether the graph contains a dependency cycle.
-
-        The non-raising counterpart of :meth:`topological_order`, for callers that need to ask
-        before committing to an ordering.
-
-        Returns:
-            True if at least one cycle exists.
-        """
-        try:
-            self.topological_order()
-        except CyclicDependencyError:
-            return True
-        return False
+        return tuple(ordered), frozenset(self._node_ids) - frozenset(ordered)
 
     def _find_cycle(self, candidates: frozenset[ComponentId]) -> tuple[ComponentId, ...]:
         """Return one concrete cycle among ``candidates``, so the error can name names."""

@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dps-validation"
+version = "0.2.0"
+description = "Validation engine for Data Platform Studio: rules that explain why an architecture is wrong"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Data Platform Studio contributors" }]
+keywords = ["data-platform", "architecture", "validation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+
+# dps-core ONLY. Everything the engine needs from the plugin world arrives through ports the core
+# declares and the SDK's registry implements - which is what makes those ports load-bearing rather
+# than ceremonial. See ADR-0006's package topology.
+dependencies = ["dps-core"]
+
+[project.urls]
+Homepage = "https://github.com/dps/data-platform-studio"
+
+[tool.hatch.build.targets.wheel]
+# PEP 420 namespace package: there is deliberately no src/dps/__init__.py.
+packages = ["src/dps"]
