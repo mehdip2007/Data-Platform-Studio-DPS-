@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import textwrap
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 import pytest
 
+from dps.core.issues import Issue
+from dps.core.model import Component, Project
 from dps.core.model.enums import StackCategory
+from dps.core.ports import ComponentRuleProvider, context_for
 from dps.core.ports.settings_schema import SettingsSchemaResolver
 from dps.core.ports.technology_catalog import (
     DeploymentProfile,
@@ -453,3 +457,165 @@ class TestLookupAndReload:
         registry.reload()
         assert registry.load_failures() == ()
         assert len(registry) == 1
+
+
+class TestComponentRuleProviderPort:
+    """The registry runs a plugin's own rules, and never lets a bad plugin take down the run."""
+
+    @staticmethod
+    def _plugin(tmp_path: Path, module_body: str | None, *, python_module: str = "rules") -> Path:
+        plugin_dir = tmp_path / "fake"
+        plugin_dir.mkdir(parents=True, exist_ok=True)
+        manifest = "name: fake\nversion: '1'\nmanifest_version: 1\ncategory: storage\n"
+        if module_body is not None or python_module:
+            manifest += f"python_module: {python_module}\n"
+        (plugin_dir / "plugin.yaml").write_text(manifest, encoding="utf-8")
+        if module_body is not None:
+            (plugin_dir / f"{python_module}.py").write_text(
+                textwrap.dedent(module_body), encoding="utf-8"
+            )
+        return plugin_dir
+
+    @staticmethod
+    def _project() -> Project:
+        return Project(name="demo").with_component(
+            Component(id="db", technology="fake", category=StackCategory.STORAGE)
+        )
+
+    def _run(self, tmp_path: Path, module_body: str | None, **kwargs: str) -> tuple[Issue, ...]:
+        self._plugin(tmp_path, module_body, **kwargs)
+        registry = Registry(sources=[FilesystemSource([tmp_path], use_defaults=False)])
+        project = self._project()
+        return registry.issues_for(project.component("db"), context_for(project))
+
+    def test_satisfies_the_protocol(self) -> None:
+        assert isinstance(Registry(sources=[]), ComponentRuleProvider)
+
+    def test_a_plugin_rule_runs_and_is_attributed_to_the_component(self, tmp_path: Path) -> None:
+        issues = self._run(
+            tmp_path,
+            """
+            from dps.core.issues import Issue, Severity
+
+            class Rules:
+                def validate(self, component, context):
+                    return (Issue(rule="fake.rule", message="hello", severity=Severity.WARNING),)
+
+            def get_rules():
+                return Rules()
+            """,
+        )
+        assert len(issues) == 1
+        assert issues[0].rule == "fake.rule"
+        assert issues[0].components == ("db",), "the registry attributes the component"
+
+    def test_a_rule_can_see_the_whole_project(self, tmp_path: Path) -> None:
+        """The reason RuleContext exists: a plugin may reason about its neighbours."""
+        issues = self._run(
+            tmp_path,
+            """
+            from dps.core.issues import Issue
+
+            class Rules:
+                def validate(self, component, context):
+                    return (
+                        Issue(
+                            rule="fake.neighbours",
+                            message=f"project has {len(context.project.components)} component(s)",
+                        ),
+                    )
+
+            def get_rules():
+                return Rules()
+            """,
+        )
+        assert "1 component(s)" in issues[0].message
+
+    def test_no_plugin_means_no_rules(self) -> None:
+        project = self._project()
+        registry = Registry(sources=[])
+        assert registry.issues_for(project.component("db"), context_for(project)) == ()
+
+    def test_a_plugin_without_a_capability_module_contributes_nothing(self, tmp_path: Path) -> None:
+        plugin_dir = tmp_path / "fake"
+        plugin_dir.mkdir()
+        (plugin_dir / "plugin.yaml").write_text(
+            "name: fake\nversion: '1'\nmanifest_version: 1\ncategory: storage\n", encoding="utf-8"
+        )
+        registry = Registry(sources=[FilesystemSource([tmp_path], use_defaults=False)])
+        project = self._project()
+        assert registry.issues_for(project.component("db"), context_for(project)) == ()
+
+    def test_unloadable_rules_become_an_issue_not_an_exception(self, tmp_path: Path) -> None:
+        issues = self._run(tmp_path, "VALUE = 1\n")
+        assert len(issues) == 1
+        assert issues[0].rule == "plugin.rules-unavailable"
+        assert issues[0].components == ("db",)
+        assert "defines no get_rules" in issues[0].message
+        assert "maintainer" in issues[0].remedy
+
+    def test_a_rule_that_raises_becomes_an_issue_not_a_crash(self, tmp_path: Path) -> None:
+        issues = self._run(
+            tmp_path,
+            """
+            class Rules:
+                def validate(self, component, context):
+                    raise RuntimeError("plugin bug")
+
+            def get_rules():
+                return Rules()
+            """,
+        )
+        assert len(issues) == 1
+        assert issues[0].rule == "plugin.rule-raised"
+        assert "RuntimeError: plugin bug" in issues[0].message
+        assert "not by raising" in issues[0].message
+
+    def test_rules_are_loaded_once_and_cached(self, tmp_path: Path) -> None:
+        self._plugin(
+            tmp_path,
+            """
+            from dps.core.issues import Issue
+
+            LOADS = []
+
+            class Rules:
+                def validate(self, component, context):
+                    return (Issue(rule="fake.count", message=f"{len(LOADS)}"),)
+
+            def get_rules():
+                LOADS.append(1)
+                return Rules()
+            """,
+        )
+        registry = Registry(sources=[FilesystemSource([tmp_path], use_defaults=False)])
+        project = self._project()
+        component = project.component("db")
+        context = context_for(project)
+        registry.issues_for(component, context)
+        second = registry.issues_for(component, context)
+        assert second[0].message == "1", "get_rules() must not run again on the second call"
+
+    def test_reload_drops_cached_rules(self, tmp_path: Path) -> None:
+        self._plugin(tmp_path, "VALUE = 1\n")
+        registry = Registry(sources=[FilesystemSource([tmp_path], use_defaults=False)])
+        project = self._project()
+        assert registry.issues_for(project.component("db"), context_for(project))[0].rule == (
+            "plugin.rules-unavailable"
+        )
+
+        (tmp_path / "fake" / "rules.py").write_text(
+            textwrap.dedent(
+                """
+                class Rules:
+                    def validate(self, component, context):
+                        return ()
+
+                def get_rules():
+                    return Rules()
+                """
+            ),
+            encoding="utf-8",
+        )
+        registry.reload()
+        assert registry.issues_for(project.component("db"), context_for(project)) == ()
