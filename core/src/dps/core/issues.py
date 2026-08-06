@@ -120,7 +120,12 @@ class Issue:
         return replace(self, components=(component_id, *self.components))
 
     def __str__(self) -> str:
+        """A one-line summary. Deliberately omits ``remedy``.
+
+        Running the remedy onto the end produces an unreadable run-on sentence, and the field
+        exists precisely so a consumer can render it separately - on its own line in the CLI, in
+        its own element in a UI.
+        """
         where = ".".join(filter(None, (" ".join(self.components), self.path)))
         location = f" {where}:" if where else ""
-        remedy = f" {self.remedy}" if self.remedy else ""
-        return f"[{self.severity}] {self.rule}{location} {self.message}{remedy}"
+        return f"[{self.severity}] {self.rule}{location} {self.message}"

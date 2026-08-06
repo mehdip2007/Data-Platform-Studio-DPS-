@@ -11,6 +11,7 @@ members = [
     "dps-cli",
     "dps-core",
     "dps-plugin-sdk",
+    "dps-validation",
     "dps-workspace",
 ]
 
@@ -199,6 +200,17 @@ requires-dist = [
 ]
 
 [[package]]
+name = "dps-validation"
+version = "0.2.0"
+source = { editable = "dps-validation" }
+dependencies = [
+    { name = "dps-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "dps-core", editable = "core" }]
+
+[[package]]
 name = "dps-workspace"
 version = "0.2.0"
 source = { virtual = "." }
@@ -206,6 +218,7 @@ dependencies = [
     { name = "dps-cli" },
     { name = "dps-core" },
     { name = "dps-plugin-sdk" },
+    { name = "dps-validation" },
 ]
 
 [package.dev-dependencies]
@@ -224,6 +237,7 @@ requires-dist = [
     { name = "dps-cli", editable = "dps-cli" },
     { name = "dps-core", editable = "core" },
     { name = "dps-plugin-sdk", editable = "dps-plugin-sdk" },
+    { name = "dps-validation", editable = "dps-validation" },
 ]
 
 [package.metadata.requires-dev]

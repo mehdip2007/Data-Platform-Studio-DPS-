@@ -1,0 +1,23 @@
+# The second reference plugin, and the first with code.
+#
+# postgres/ shows the common case: a manifest and a JSON Schema, no Python at all. This one shows
+# the escape hatch - a rule that JSON Schema cannot express because it depends on the component's
+# *neighbours* rather than on its own settings.
+#
+# See docs/plugin-sdk/overview.md, and ADR-0009 for the capability-module contract.
+
+name: dbt
+version: "0.1.0"
+manifest_version: 1
+
+category: transformation
+
+# No profile. OLTP/OLAP describe how a *storage* technology is used; dbt is not storage, and
+# leaving the field out is more honest than guessing.
+
+requires_dps: ">=0.2"
+
+settings_schema: schemas/settings.json
+
+# Resolved as plugins/dbt/rules.py. A module name, not a filename - `rules`, not `rules.py`.
+python_module: rules

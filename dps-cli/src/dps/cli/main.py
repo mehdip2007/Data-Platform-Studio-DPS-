@@ -8,6 +8,7 @@ Subcommands:
 - ``dps plugins list``      - discovered plugins, their source, and any shadowing.
 - ``dps plugins show NAME`` - one plugin's manifest.
 - ``dps plugins lint``      - problems: plugins that failed to load, and non-fatal warnings.
+- ``dps validate [FILE]``   - what is wrong with a project, and why.
 
 The interface is deliberately stdlib-only (``argparse``) to keep the dependency surface minimal.
 """
@@ -19,13 +20,22 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from dps.core.errors import DpsError
+from dps.core.issues import Severity
+from dps.core.serialization import load_project
 from dps.plugin_sdk.registry import Registry
 from dps.plugin_sdk.sources import EntryPointSource, FilesystemSource, PluginSource
+from dps.validation import Validator
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from dps.validation import ValidationReport
+
 __all__ = ["main"]
+
+#: What ``dps validate`` reads when given no path. The name the codec writes by default.
+DEFAULT_PROJECT_FILE = "dps.project.yaml"
 
 
 def main(argv: Sequence[str] | None = None, registry: Registry | None = None) -> int:
@@ -45,6 +55,8 @@ def main(argv: Sequence[str] | None = None, registry: Registry | None = None) ->
 
     if args.command == "plugins":
         return _run_plugins(args, registry)
+    if args.command == "validate":
+        return _run_validate(args, registry)
 
     parser.print_help()
     return 0
@@ -78,6 +90,23 @@ def _build_parser() -> argparse.ArgumentParser:
     plugins_sub.add_parser("lint", parents=[common], help="Report plugin problems.")
     show = plugins_sub.add_parser("show", parents=[common], help="Show one plugin's manifest.")
     show.add_argument("name", help="The plugin name (Component.technology value).")
+
+    validate = subparsers.add_parser(
+        "validate",
+        parents=[common],
+        help="Check a project and explain what is wrong with it.",
+    )
+    validate.add_argument(
+        "project",
+        nargs="?",
+        default=DEFAULT_PROJECT_FILE,
+        help=f"Project file to check (default: {DEFAULT_PROJECT_FILE}).",
+    )
+    validate.add_argument(
+        "--warnings-as-errors",
+        action="store_true",
+        help="Exit non-zero on warnings too, not just errors.",
+    )
 
     return parser
 
@@ -182,4 +211,64 @@ def _print_plugin_show(registry: Registry, name: str) -> int:
     print(f"source: {plugin.source}")
     if plugin.shadowed_by:
         print(f"shadowed_by: {', '.join(plugin.shadowed_by)}")
+    return 0
+
+
+# --------------------------------------------------------------------------- #
+# validate                                                                     #
+# --------------------------------------------------------------------------- #
+
+
+def _run_validate(args: argparse.Namespace, registry: Registry | None) -> int:
+    """Load a project, validate it, print the report."""
+    path = Path(args.project)
+    if not path.is_file():
+        print(f"dps: no project file at {path}.", file=sys.stderr)
+        if args.project == DEFAULT_PROJECT_FILE:
+            print(
+                f"dps: pass a path, or create {DEFAULT_PROJECT_FILE} in this directory.",
+                file=sys.stderr,
+            )
+        return 1
+
+    try:
+        project = load_project(path)
+    # A malformed project file is a user error, not a crash: DpsError covers decode and schema
+    # problems, ValueError covers the ValidationError pydantic raises for an invalid document.
+    except (DpsError, ValueError) as exc:
+        print(f"dps: could not read {path}:\n{exc}", file=sys.stderr)
+        return 1
+
+    registry = registry if registry is not None else _registry_for(args)
+    report = Validator(catalog=registry, settings=registry, component_rules=registry).validate(
+        project
+    )
+
+    _print_report(report, project.name)
+    _report_problems(registry)
+
+    if report.errors:
+        return 1
+    return 1 if args.warnings_as_errors and report.warnings else 0
+
+
+_SEVERITY_MARK = {Severity.ERROR: "E", Severity.WARNING: "W", Severity.INFO: "i"}
+
+
+def _print_report(report: ValidationReport, project_name: str) -> int:
+    """Print the report grouped by component, with the remedy on its own line."""
+    if not report.issues:
+        print(f"{project_name}: {report.summary()}")
+        return 0
+
+    for component_id, issues in report.by_component().items():
+        print(f"\n{component_id or '(project)'}")
+        for issue in issues:
+            mark = _SEVERITY_MARK[issue.severity]
+            where = f" [{issue.path}]" if issue.path else ""
+            print(f"  {mark}  {issue.rule}{where}")
+            print(f"     {issue.message}")
+            if issue.remedy:
+                print(f"     -> {issue.remedy}")
+    print(f"\n{project_name}: {report.summary()}")
     return 0

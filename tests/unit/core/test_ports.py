@@ -31,9 +31,11 @@ class TestIssue:
     def test_project_level_issue_has_no_location(self) -> None:
         assert str(Issue(rule="x", message="y")) == "[error] x y"
 
-    def test_remedy_is_appended_when_present(self) -> None:
+    def test_remedy_is_not_run_onto_the_summary_line(self) -> None:
+        """It is a separate field so a consumer can render it separately."""
         issue = Issue(rule="x", message="broken", remedy="Fix it.")
-        assert str(issue).endswith("broken Fix it.")
+        assert str(issue) == "[error] x broken"
+        assert issue.remedy == "Fix it."
 
     def test_defaults_to_error_so_severity_is_an_opt_down(self) -> None:
         """A rule author who has not thought about severity gets the loud answer."""

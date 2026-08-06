@@ -5,17 +5,18 @@ description = "Data Platform Studio - development workspace root"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
-dependencies = ["dps-core", "dps-plugin-sdk", "dps-cli"]
+dependencies = ["dps-core", "dps-plugin-sdk", "dps-validation", "dps-cli"]
 
 [tool.uv]
 package = false
 
 [tool.uv.workspace]
-members = ["core", "dps-plugin-sdk", "dps-cli"]
+members = ["core", "dps-plugin-sdk", "dps-validation", "dps-cli"]
 
 [tool.uv.sources]
 dps-core = { workspace = true }
 dps-plugin-sdk = { workspace = true }
+dps-validation = { workspace = true }
 dps-cli = { workspace = true }
 
 [dependency-groups]
@@ -35,7 +36,7 @@ dev = [
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-src = ["core/src", "dps-plugin-sdk/src", "dps-cli/src", "tests"]
+src = ["core/src", "dps-plugin-sdk/src", "dps-validation/src", "dps-cli/src", "tests"]
 
 [tool.ruff.lint]
 select = [
@@ -88,8 +89,16 @@ python_version = "3.12"
 strict = true
 namespace_packages = true
 explicit_package_bases = true
-mypy_path = "core/src:dps-plugin-sdk/src:dps-cli/src"
-files = ["core/src/dps", "dps-plugin-sdk/src/dps", "dps-cli/src/dps", "tests", "scripts"]
+mypy_path = ".:core/src:dps-plugin-sdk/src:dps-validation/src:dps-cli/src"
+files = [
+    "core/src/dps",
+    "dps-plugin-sdk/src/dps",
+    "dps-validation/src/dps",
+    "dps-cli/src/dps",
+    "tests",
+    "scripts",
+    "plugins",
+]
 warn_unreachable = true
 disallow_any_explicit = false
 plugins = ["pydantic.mypy"]
@@ -114,7 +123,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["dps.core", "dps.plugin_sdk", "dps.cli"]
+source = ["dps.core", "dps.plugin_sdk", "dps.validation", "dps.cli"]
 branch = true
 
 [tool.coverage.report]
