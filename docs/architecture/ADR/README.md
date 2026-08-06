@@ -13,8 +13,10 @@ outlives a single release, it needs an ADR.
 | [0003](ADR-0003-canonical-project-model.md) | The Canonical Project Model | Accepted | M1 |
 | [0004](ADR-0004-serialization-and-schema-versioning.md) | Project file format and schema versioning | Accepted | M1 |
 | [0005](ADR-0005-tooling-and-quality-gates.md) | Toolchain and quality gates | Accepted | M1 |
-| [0006](ADR-0006-plugin-model.md) | Plugin discovery, manifest, and capability model | Accepted | M2 |
+| [0006](ADR-0006-plugin-model.md) | Plugin discovery, manifest, and capability model | Accepted (capability section superseded by 0009) | M2 |
 | [0007](ADR-0007-data-quality-category.md) | Add `DATA_QUALITY` to `StackCategory` | Accepted | M2 |
+| [0008](ADR-0008-validation-engine.md) | The validation engine | Accepted | M3 |
+| [0009](ADR-0009-capability-module-contract.md) | The capability module contract | Accepted | M3 |
 
 ## Writing one
 

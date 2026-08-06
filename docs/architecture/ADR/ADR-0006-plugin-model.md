@@ -182,6 +182,11 @@ generally means M5 and M9 do not each rediscover it.
 
 ### Capability module (`python_module`)
 
+> **Superseded by [ADR-0009](ADR-0009-capability-module-contract.md) (M3).** The contract
+> below reserved the slot; implementing it in M3 widened `validate` to take a `RuleContext`
+> and defined how the module is located. The section is left as written, because the record
+> of what was believed is the point.
+
 A plugin may declare `python_module: dps_plugin_postgres.rules`, loaded only when present. The
 escape hatch is genuinely rare: JSON Schema's `if/then` handles more than people expect
 (`wal_level: logical` requiring `max_replication_slots >= 1` is declarative).

@@ -8,8 +8,8 @@ falls here before building something that depends on a milestone that has not ha
 | **M0** | Governance | ✅ Done (0.2.0) | Repository structure, ADR discipline, toolchain, CI, quality gates |
 | **M1** | Project Model | ✅ Done (0.2.0) | Canonical Project Model, file format, schema versioning, plugin seam |
 | **M2** | Plugin SDK | ✅ Done (unreleased) | Plugin discovery, manifest, registry, settings schemas, CLI |
-| **M3** | Validation | ▶ Next | Compatibility rules that explain *why* an architecture is invalid |
-| **M4** | Recommendation | Planned | Deterministic rule engine, then the AI architectural advisor |
+| **M3** | Validation | ✅ Done (unreleased) | Compatibility rules that explain *why* an architecture is invalid |
+| **M4** | Recommendation | ▶ Next | Deterministic rule engine, then the AI architectural advisor |
 | **M5** | Artifact Generator | Planned | Jinja2 templates: Compose, Helm, Terraform, dbt, DAGs, docs, diagrams |
 | **M6** | Backend | Planned | FastAPI service, PostgreSQL persistence, project versioning |
 | **M7** | Wizard | Planned | Guided UI for beginners |
@@ -65,33 +65,68 @@ Scope delivered:
   pinned by the integration suite so it cannot drift from the code
 - Module documentation for both new packages, and ADR-0006 / ADR-0007
 
-Deferred to later milestones: the remaining reference plugins (dbt, Airflow, Kafka) and the plugin
-authoring guide. These land with M3, when there are validation rules for them to carry - a fourth
-manifest with nothing in it would exercise the same code path and teach nothing new.
+Deferred to later milestones: the remaining reference plugins (Airflow, Kafka) and the plugin
+authoring guide. `plugins/dbt` landed with M3, when there were validation rules for it to carry -
+a manifest with nothing in it would exercise the same code path and teach nothing new.
 
 345 tests, 98% branch coverage, enforced per package. See
 [docs/plugin-sdk/](docs/plugin-sdk/overview.md), [docs/cli/](docs/cli/overview.md),
 [ADR-0006](docs/architecture/ADR/ADR-0006-plugin-model.md) and
 [ADR-0007](docs/architecture/ADR/ADR-0007-data-quality-category.md).
 
-## Next: M3 - Validation
+### M3 - Validation (unreleased)
 
-Compatibility rules that explain *why* an architecture is invalid, not merely that it is - the
-charter's examples: Kafka without consumers, a warehouse without storage, Superset without a SQL
-endpoint, Spark Streaming without checkpoint storage, port and network conflicts.
+Compatibility rules that explain *why* an architecture is invalid, not merely that it is.
+
+`dps-validation` is a package depending on `dps-core` **only**; settings schemas and
+plugin-contributed rules arrive through ports the core declares and the registry implements, which
+is what makes those ports load-bearing rather than ceremonial.
+
+The load-bearing insight: the charter's examples are not about technologies. "Kafka without
+consumers" is *a streaming component with no inbound reader*, equally true of Kinesis and Pulsar.
+Keyed on `StackCategory`, these rules work before any plugin exists.
+
+Scope delivered:
+
+- Eleven rules over structure (cycles, isolation), layers (the category-level "X without Y" set),
+  host ports, technologies, and settings - each a small, independently testable unit
+- A deterministic `ValidationReport`, and a `Validator` in which one broken rule cannot take down
+  the run
+- Loading the capability contract reserved in M2: `python_module` -> `RULES_FACTORY` ->
+  `PluginRules`, widened to take a `RuleContext` so a plugin can reason about its neighbours
+- `plugins/dbt`, the second reference plugin and the first with code
+- `dps validate [FILE]`, with `--warnings-as-errors`
+- ADR-0008 (validation engine) and ADR-0009 (capability contract, superseding part of ADR-0006)
+
+Deferred: rule suppression and `--json` output, both waiting on a decision about where DPS
+configuration lives; auto-fix, which belongs to M4.
+
+510 tests, 99% branch coverage, enforced per package. See
+[docs/validation/](docs/validation/overview.md),
+[ADR-0008](docs/architecture/ADR/ADR-0008-validation-engine.md) and
+[ADR-0009](docs/architecture/ADR/ADR-0009-capability-module-contract.md).
+
+## Next: M4 - Recommendation
+
+Two layers, per the charter. A **deterministic rule engine** using compatibility rules, and an **AI
+architectural advisor** on top of it. The AI never edits deployment files: it edits the project
+model, and the deterministic layer validates every suggestion it makes.
+
+M3 left the input ready. Every issue carries a `remedy` in prose, and several rules know exactly
+what the fix is; M4 turns that into a proposed change to the model a user can review, accept or
+discard.
 
 Scope:
 
-- A rule engine over the project model and its derived graph, with rules as small, independently
-  testable units rather than one validator module
-- Loading the capability contract reserved in M2: `python_module` -> `RULES_FACTORY` ->
-  `PluginRules`, so a plugin contributes its own rules alongside the core's structural invariants
-- The remaining reference plugins (dbt, then Airflow, then Kafka), which give the rules real
-  subjects
-- A validation report that is renderable by both a CLI and a UI, and `dps validate`
+- A deterministic recommender over the validation report and the technology catalog: given what is
+  wrong and what plugins exist, propose the components and connections that would fix it
+- A representation for a proposal. **The open question:** a whole candidate `Project`, or a patch?
+  A patch is reviewable one change at a time, which is what the advisor needs; a project is simpler
+  and loses that. This is where typed project diffing stops being speculative and gets a consumer.
+- `dps recommend`, and an accept/reject flow
+- The AI layer behind a port, so the deterministic engine works without it
 
-Depends on M1 (the graph the rules run over) and M2 (the plugins that contribute them). Blocks M4,
-which needs to know what is wrong before it can suggest a fix.
+Depends on M3. Blocks nothing structurally, but M7's Wizard is much weaker without it.
 
 ## Deferred, with a reason
 
