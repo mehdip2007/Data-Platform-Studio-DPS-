@@ -12,8 +12,8 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M5 - Artifact Generator (not started) |
-| **Last completed** | M4 - Recommendation |
+| **Current phase** | M6 - Backend (not started) |
+| **Last completed** | M5 - Artifact Generator |
 | **Known technical debt** | None |
 
 ### Completed modules
@@ -46,11 +46,20 @@ updated at the end of every milestone and is the fastest way to recover context.
   save. `Advisor` is the port M10's AI copilot implements - its output goes through the same
   verify-by-validating gate as a deterministic rule's. 592 tests total, coverage floor enforced
   per package.
+- ✅ **Artifact Generator** (M5) - `dps-generation`, depending on `dps-core` only. Renders a
+  validated `Project` into Docker Compose via Jinja2 plugin templates. The `TemplateProvider` port
+  (the fourth the `Registry` implements structurally) is the seam. A plugin template renders only
+  the technology-specific fragment; the engine owns `ports`, `volumes`, secret placeholders,
+  `deploy.resources`, and `depends_on`, silently overwriting anything a template sets under those
+  keys. Output is wholesale overwrite into `-o DIR`; `dps generate` is gated on validation (errors
+  block generation, no bypass). The postgres reference template is the exemplar.
+  `StackCategory.DATA_QUALITY` was added in M2's prep (ADR-0007).
+  See ADR-0011.
 
 ### Not yet built
 
-Generators (M5), backend and persistence (M6), any frontend (M7, M8), deployment (M9), the AI
-copilot itself (M10, behind the `Advisor` port M4 already declares).
+Backend and persistence (M6), any frontend (M7, M8), deployment (M9), the AI copilot itself (M10,
+behind the `Advisor` port M4 already declares).
 
 Do not tell a user that any of these exists, and do not build against a milestone that has not
 happened.
@@ -156,9 +165,7 @@ See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-docume
 
 ---
 
-## Upcoming milestone: M5 - Artifact Generator
+## Upcoming milestone: M6 - Backend
 
-Jinja2 templates turning a validated `Project` into real deployment artifacts: Docker Compose,
-Helm, Terraform, dbt projects, DAGs, docs and diagrams. Depends on M4 only loosely - a sane default
-is to generate from a project with no outstanding errors, but recommendation is not a hard
-dependency, since a user can fix things by hand.
+FastAPI service, PostgreSQL persistence, project versioning. M6 has not started and needs a design
+pass before implementation.

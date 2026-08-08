@@ -10,8 +10,8 @@ falls here before building something that depends on a milestone that has not ha
 | **M2** | Plugin SDK | ✅ Done (unreleased) | Plugin discovery, manifest, registry, settings schemas, CLI |
 | **M3** | Validation | ✅ Done (unreleased) | Compatibility rules that explain *why* an architecture is invalid |
 | **M4** | Recommendation | ✅ Done (unreleased) | Deterministic rule engine, `dps recommend`, AI-advisor port for M10 |
-| **M5** | Artifact Generator | ▶ Next | Jinja2 templates: Compose, Helm, Terraform, dbt, DAGs, docs, diagrams |
-| **M6** | Backend | Planned | FastAPI service, PostgreSQL persistence, project versioning |
+| **M5** | Artifact Generator | ✅ Done (unreleased) | Docker Compose via Jinja2 templates; the TemplateProvider port |
+| **M6** | Backend | ▶ Next | FastAPI service, PostgreSQL persistence, project versioning |
 | **M7** | Wizard | Planned | Guided UI for beginners |
 | **M8** | Canvas | Planned | React Flow canvas for experienced users |
 | **M9** | Deployment | Planned | Incremental, Docker-first deployment |
@@ -140,12 +140,44 @@ Scope delivered:
 [docs/recommendation/](docs/recommendation/overview.md) and
 [ADR-0010](docs/architecture/ADR/ADR-0010-recommendation-representation.md).
 
-## Next: M5 - Artifact Generator
+### M5 - Artifact Generator (unreleased)
 
-Jinja2 templates turning a validated `Project` into real deployment artifacts: Docker Compose,
-Helm, Terraform, dbt projects, DAGs, docs and diagrams. Depends on M4 only in that a sane default
-is to generate from a project with no outstanding errors - recommendation is not a hard dependency,
-since a user can fix things by hand.
+Jinja2 templates turning a validated `Project` into real deployment artifacts. M5 renders exactly
+one target: Docker Compose. The charter and the original ROADMAP named Helm, Terraform, dbt
+profiles, DAGs, and diagrams as generation targets; shipping all of them in one milestone is the
+same mistake as shipping all five data domains at once. Docker Compose is the only target that is
+independently runnable and locally testable; everything else depends on infrastructure or targets
+that do not exist yet.
+
+The generator is its own package, `dps-generation`, depending on `dps-core` only. It reaches the
+plugin world through the `TemplateProvider` port (the fourth port the `Registry` implements
+structurally). A plugin template renders only the technology-specific fragment (`image`, `command`,
+technology-specific `environment`); the engine owns and merges the structural fields (`ports`,
+`volumes`, secret placeholders, `deploy.resources`, `depends_on`), silently overwriting anything a
+template sets under those keys. The model is the source of truth for structural facts.
+
+Output is wholesale overwrite into `-o DIR`. Generation is gated on validation: `dps generate`
+refuses to run if the `Validator` reports errors.
+
+Scope delivered:
+
+- The `TemplateProvider` port in `dps.core.ports.templates`, implemented by the `Registry`
+- `dps-generation`: rendering (Jinja2), structural-field merging, the `Generator` engine, and the
+  `GenerationReport` / `GenerationProblem` result types
+- The postgres reference template (`plugins/postgres/templates/docker-compose.yml.j2`)
+- `dps generate [FILE] -o DIR` with a hard validation gate
+- ADR-0011 (artifact generation)
+
+Deferred to later milestones: Helm (M9), Terraform, dbt profiles, DAGs, diagrams; diff-aware output
+and `--force`; per-connection network segmentation.
+
+See [docs/generation/](docs/generation/overview.md) and
+[ADR-0011](docs/architecture/ADR/ADR-0011-artifact-generation.md).
+
+## Next: M6 - Backend
+
+FastAPI service, PostgreSQL persistence, project versioning. M6 has not started and needs a design
+pass before implementation.
 
 ## Deferred, with a reason
 

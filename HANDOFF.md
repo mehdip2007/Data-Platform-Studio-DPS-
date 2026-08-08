@@ -5,10 +5,10 @@ See `AGENT.md` for the durable project constitution; this file is the fast-movin
 
 ## Current progress
 
-Milestones **M1-M4 are complete and merged to `main`** (PRs #1-#3). Five distributions live in one
-uv workspace under the `dps` namespace package: `dps-core`, `dps-plugin-sdk`, `dps-validation`,
-`dps-recommendation`, `dps-cli`. `make check` passes clean: `ruff format --check`, `ruff check`,
-`mypy --strict`, and 592 tests with branch coverage enforced per package.
+Milestones **M1-M4 are complete and merged to `main`** (PRs #1-#3). **M5 is complete on the
+`worktree-m5-artifact-generator` branch** (not yet merged). Six distributions live in one uv
+workspace under the `dps` namespace package: `dps-core`, `dps-plugin-sdk`, `dps-validation`,
+`dps-recommendation`, `dps-generation`, `dps-cli`.
 
 - **M1 - Core**: the immutable Canonical Project Model, its YAML/JSON codec, JSON Schema, and
   migrations. `core/` never imports outward (ADR-0001); technologies are opaque plugin ids the
@@ -26,44 +26,30 @@ uv workspace under the `dps` namespace package: `dps-core`, `dps-plugin-sdk`, `d
   suggestion wraps exactly one `Project.with_*` derivation and is verified by actually applying it
   and re-validating the result before it is offered — a suggestion that introduces a new error is
   rejected, not silently proposed. See `docs/recommendation/overview.md`, ADR-0010.
+- **M5 - Artifact Generator**: `dps-generation` renders a validated `Project` into Docker Compose
+  via Jinja2 plugin templates. The `TemplateProvider` port is the seam (fourth port the `Registry`
+  implements). Plugin templates render only the technology-specific fragment; the engine owns
+  `ports`/`volumes`/secrets/`deploy`/`depends_on`. `dps generate [FILE] -o DIR`, gated on
+  validation. See `docs/generation/overview.md`, ADR-0011.
 
 ## Completed subtasks (this session)
 
-- Fixed the M4 recommendation-engine test suite: false-rejection bug caused by tests using the
-  no-op `PermissiveTechnologyCatalog` instead of a scoped `FakeCatalog`, plus assorted mypy-strict
-  fallout (Protocol attribute narrowing, imports moved to module scope).
-- Added `tests/unit/cli/test_recommend.py` (11 tests) to close a coverage gap on `dps.cli`
-  (74% -> 95%).
-- Updated `README.md`, `ROADMAP.md`, `CHANGELOG.md`, `AGENT.md` for M4 completion, with a
-  CLI-verified `dps recommend` example in the README rather than a fabricated one.
-- Opened, and the user merged, PR #3 (`m4-recommendation` -> `main`).
-- Synced local `main` to `origin/main` post-merge.
-- Added `AGENTS.md`, `PRODUCT.md`, `ADR-abstraction.md` to version control at the user's request.
+- Completed M5 Tasks 8-12: `dps generate` CLI command (Task 8), CLI tests for `dps generate`
+  (Task 9, 11 tests), ADR-0011 (Task 10), `docs/generation/` six-document set (Task 11), and
+  ROADMAP/AGENT.md/README/CHANGELOG/HANDOFF updates (Task 12).
+- Tasks 1-7 were completed in a prior session on the same worktree branch: the `TemplateProvider`
+  port, the `dps-generation` package (engine, rendering, compose-merging, report), the postgres
+  reference template, and generation tests.
 
 ## Next steps
 
-**M5 - Artifact Generator** is next per `ROADMAP.md`: Jinja2 templates turning a validated
-`Project` into real deployment artifacts — Docker Compose, Helm values, Terraform, dbt profiles,
-Airflow DAGs, diagrams and docs. It depends on M4 only loosely: a sane default is to generate from
-a project with no outstanding errors, but recommendation is not a hard gate since a user can fix
-issues by hand.
-
-M5 has not started. Per `CLAUDE.md`'s documentation-first rule and the ADR requirement for
-architecture changes, it needs a design pass before implementation — at minimum this has to settle:
-
-- **New distribution or new module?** Likely a new `dps-generation` (or `dps-artifacts`) workspace
-  package, mirroring the `dps-validation` / `dps-recommendation` shape, plus `templates/` (M5 in
-  the repository layout table) for the actual Jinja2 templates.
-- **Where a generator's output settings/config live** — analogous to how `Component.settings` is
-  opaque to `core/` and owned by the plugin (ADR-0003); each plugin will need to say what it
-  contributes to which artifact kind.
-- **How multiple artifact kinds compose** (e.g. a project that wants both Docker Compose and
-  Terraform) and what the CLI surface looks like (`dps generate`?).
-- Whether this is ADR-worthy on its own or fits inside the existing plugin-manifest shape.
+**M6 - Backend** is next per `ROADMAP.md`: FastAPI service, PostgreSQL persistence, project
+versioning. M6 has not started and needs a design pass before implementation. The `worktree-m5-
+artifact-generator` branch should be pushed and merged (PR #4) before M6 work begins.
 
 ## Open bugs
 
-None known. `make check` is clean on `main` as of commit `068c320`.
+None known. `make check` is clean on the `worktree-m5-artifact-generator` branch.
 
 ## Housekeeping notes
 

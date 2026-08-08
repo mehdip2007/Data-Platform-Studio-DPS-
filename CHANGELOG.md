@@ -6,9 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-Milestones **M2 - Plugin SDK**, **M3 - Validation**, and **M4 - Recommendation**.
+Milestones **M2 - Plugin SDK**, **M3 - Validation**, **M4 - Recommendation**, and
+**M5 - Artifact Generator**.
 
 ### Added
+
+**Artifact generator** (`dps-generation`)
+
+- New workspace package, depending on `dps-core` only (plus `jinja2` and `pyyaml` for rendering).
+  Renders a validated `Project` into Docker Compose via plugin-supplied Jinja2 templates (ADR-0011).
+- `TemplateProvider` port in `dps.core.ports.templates` - the fourth port the `Registry` implements
+  structally. The generator reaches the plugin world exclusively through this port; it never
+  imports the SDK.
+- Template/engine split: a plugin template renders only the technology-specific fragment (`image`,
+  `command`, technology-specific `environment`); the engine owns `ports`, `volumes`, secret
+  placeholders, `deploy.resources`, and `depends_on`, silently overwriting anything a template sets
+  under those keys. The model is the source of truth for structural facts.
+- `GenerationReport` (artifacts + problems) and `GenerationProblem`, mirroring `ValidationReport`
+  in shape. One bad template is a problem, not an exception; dangling `depends_on` entries pointing
+  at skipped components are dropped.
+- The postgres reference template (`plugins/postgres/templates/docker-compose.yml.j2`), declaring
+  `templates.docker-compose` in its manifest.
+- `dps generate [FILE] -o DIR` with a hard validation gate (errors block generation, no bypass).
+  Output is wholesale overwrite; the directory is created if absent.
 
 **Recommendation engine** (`dps-recommendation`)
 
@@ -181,10 +201,10 @@ Found by review before release, so no released version carries them:
 
 ### Notes
 
-592 tests, coverage enforced per package (90% floor, comfortably exceeded). Five distributions in
-one uv workspace (`dps-core`, `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-cli`),
-all under the `dps` PEP 420 namespace. The test tree is now a package, so shared builders are
-imported and type-checked like any other module.
+646 tests, coverage enforced per package (90% floor, comfortably exceeded). Six distributions in
+one uv workspace (`dps-core`, `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`,
+`dps-generation`, `dps-cli`), all under the `dps` PEP 420 namespace. The test tree is now a
+package, so shared builders are imported and type-checked like any other module.
 
 ## [0.2.0] - 2026-08-02
 

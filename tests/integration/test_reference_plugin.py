@@ -56,7 +56,9 @@ def test_manifest_fields(registry: Registry) -> None:
     assert manifest.profile is DeploymentProfile.OLTP
     assert manifest.settings_schema_path == "schemas/settings.json"
     assert manifest.python_module is None, "python_module lands in M3"
-    assert manifest.templates == {}, "templates land in M5"
+    assert manifest.templates == {"docker-compose": "templates/docker-compose.yml.j2"}, (
+        "postgres declares its docker-compose template (M5)"
+    )
 
 
 def test_the_committed_schema_is_valid_json(registry: Registry) -> None:

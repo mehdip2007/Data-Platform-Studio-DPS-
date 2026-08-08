@@ -9,9 +9,10 @@ DAGs, diagrams and documentation.
 
 Everything is derived from one Canonical Project Model. Nothing bypasses it.
 
-> **Status: early.** Milestones M1-M4 are complete: the Canonical Project Model and its file
-> format, the Plugin SDK with the `dps` command, the validation engine, and the deterministic
-> recommendation engine. There is no UI, no API and no generator yet. See [ROADMAP.md](ROADMAP.md).
+> **Status: early.** Milestones M1-M5 are complete: the Canonical Project Model and its file
+> format, the Plugin SDK with the `dps` command, the validation engine, the deterministic
+> recommendation engine, and the Docker Compose artifact generator. There is no UI and no API yet.
+> See [ROADMAP.md](ROADMAP.md).
 
 ## Quickstart
 
@@ -107,6 +108,25 @@ re-validating the result - the technology swap above is rejected because Postgre
 MinIO's settings, not silently offered anyway. `--accept ID` applies a suggestion and saves the
 project; not applying is how you reject one. See [docs/recommendation/](docs/recommendation/overview.md).
 
+### Generation
+
+```bash
+uv run dps generate docs/examples/minimal-lakehouse.yaml -o ./out --plugin-path plugins
+```
+
+```
+dps: [kafka] no template for target 'docker-compose'
+dps: [minio] no template for target 'docker-compose'
+wrote ./out/docker-compose.yml
+dps: [spark] no template for target 'docker-compose'
+```
+
+`dps generate` turns a validated project into a Docker Compose file. Only the `postgres` plugin
+ships a template today, so in the example above it is the only component that generated a service;
+the others are reported as problems and skipped. The output directory is overwritten wholesale;
+generation is gated on validation (errors block it, warnings do not). See
+[docs/generation/](docs/generation/overview.md).
+
 ## Development
 
 ```bash
@@ -151,11 +171,11 @@ core/               dps-core: the Canonical Project Model and the ports outer la
 dps-plugin-sdk/     dps-plugin-sdk: plugin manifest, discovery, and registry
 dps-validation/     dps-validation: the rules that explain why an architecture is wrong
 dps-recommendation/ dps-recommendation: proposed fixes for what validation finds wrong
+dps-generation/     dps-generation: renders a validated project into Docker Compose
 dps-cli/            dps-cli: the `dps` command
-plugins/            one isolated plugin per supported technology
+plugins/            one isolated plugin per supported technology (each with its own templates/)
 backend/            FastAPI service                                        (M6)
 frontend/           Next.js Wizard and Canvas                              (M7, M8)
-templates/          Jinja2 templates for generated artifacts               (M5)
 deployments/        deployment assets                                      (M9)
 tests/              unit, property and integration suites
 scripts/            developer and CI utilities
@@ -179,6 +199,7 @@ layer implements it.
 | [Plugin SDK](docs/plugin-sdk/overview.md) | Writing, distributing and discovering plugins |
 | [Validation](docs/validation/overview.md) | The rules, and how to add one |
 | [Recommendation](docs/recommendation/overview.md) | How suggestions are proposed and verified |
+| [Generation](docs/generation/overview.md) | How a validated project becomes Docker Compose |
 | [CLI](docs/cli/overview.md) | The `dps` command |
 
 ## License
