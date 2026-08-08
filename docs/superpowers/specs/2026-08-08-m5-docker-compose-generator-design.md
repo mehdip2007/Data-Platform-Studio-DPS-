@@ -141,13 +141,13 @@ For each `Component` in the project, in `Project.graph.topological_order()`:
 ```python
 @dataclass(frozen=True, slots=True)
 class GenerationProblem:
-    component_id: str | None   # None for a project-level problem
+    component_id: str | None  # None for a project-level problem
     message: str
 
 
 @dataclass(frozen=True, slots=True)
 class GenerationReport:
-    artifacts: Mapping[str, str]           # relative path -> rendered file content
+    artifacts: Mapping[str, str]  # relative path -> rendered file content
     problems: tuple[GenerationProblem, ...]
 ```
 
