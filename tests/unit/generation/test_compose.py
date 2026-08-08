@@ -34,8 +34,8 @@ class TestVolumes:
     def test_a_persistent_volume_is_named_in_the_mount(self) -> None:
         c = component("db", volumes=(Volume(name="pgdata", mount_path="/var/lib/postgresql/data"),))
         service = merge_structural_fields({}, c, ())
-        assert service["volumes"] == ["pgdata:/var/lib/postgresql/data"]
-        assert named_volumes(c) == {"pgdata": {}}
+        assert service["volumes"] == ["db-pgdata:/var/lib/postgresql/data"]
+        assert named_volumes(c) == {"db-pgdata": {}}
 
     def test_a_non_persistent_volume_is_an_anonymous_mount(self) -> None:
         c = component(

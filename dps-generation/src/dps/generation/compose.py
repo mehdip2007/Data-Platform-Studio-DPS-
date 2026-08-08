@@ -64,7 +64,9 @@ def merge_structural_fields(
 
 def named_volumes(component: Component) -> dict[str, dict[str, Any]]:
     """The top-level ``volumes:`` entries this component's persistent volumes need."""
-    return {volume.name: {} for volume in component.volumes if volume.persistent}
+    return {
+        f"{component.id}-{volume.name}": {} for volume in component.volumes if volume.persistent
+    }
 
 
 def _ports(component: Component) -> list[str]:
@@ -79,7 +81,9 @@ def _ports(component: Component) -> list[str]:
 
 def _volume_mounts(component: Component) -> list[str]:
     return [
-        f"{volume.name}:{volume.mount_path}" if volume.persistent else volume.mount_path
+        f"{component.id}-{volume.name}:{volume.mount_path}"
+        if volume.persistent
+        else volume.mount_path
         for volume in component.volumes
     ]
 
