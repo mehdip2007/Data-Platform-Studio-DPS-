@@ -11,7 +11,7 @@ falls here before building something that depends on a milestone that has not ha
 | **M3** | Validation | ✅ Done (unreleased) | Compatibility rules that explain *why* an architecture is invalid |
 | **M4** | Recommendation | ✅ Done (unreleased) | Deterministic rule engine, `dps recommend`, AI-advisor port for M10 |
 | **M5** | Artifact Generator | ✅ Done (unreleased) | Docker Compose via Jinja2 templates; the TemplateProvider port |
-| **M6** | Backend | ▶ Next | FastAPI service, PostgreSQL persistence, project versioning |
+| **M6** | Backend | ▶ In progress | PostgreSQL persistence, project versioning, the ProjectRepository port |
 | **M7** | Wizard | Planned | Guided UI for beginners |
 | **M8** | Canvas | Planned | React Flow canvas for experienced users |
 | **M9** | Deployment | Planned | Incremental, Docker-first deployment |
@@ -176,8 +176,10 @@ See [docs/generation/](docs/generation/overview.md) and
 
 ## Next: M6 - Backend
 
-FastAPI service, PostgreSQL persistence, project versioning. M6 has not started and needs a design
-pass before implementation.
+PostgreSQL persistence and project versioning behind a `ProjectRepository` port. The first
+increment is the persistence layer only: a document-store schema (two tables), append-only
+versioning, and async SQLAlchemy 2.0. The FastAPI HTTP server is the second increment, building on
+this foundation. See [ADR-0012](docs/architecture/ADR/ADR-0012-project-persistence.md).
 
 ## Deferred, with a reason
 

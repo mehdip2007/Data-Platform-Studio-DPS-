@@ -43,9 +43,14 @@ workspace under the `dps` namespace package: `dps-core`, `dps-plugin-sdk`, `dps-
 
 ## Next steps
 
-**M6 - Backend** is next per `ROADMAP.md`: FastAPI service, PostgreSQL persistence, project
-versioning. M6 has not started and needs a design pass before implementation. The `worktree-m5-
-artifact-generator` branch should be pushed and merged (PR #4) before M6 work begins.
+**M6 - Backend** is in progress on the `m6-backend` branch (off the M5 worktree). The first
+increment is the persistence layer: a `ProjectRepository` port in `dps.core.ports.projects`, a
+`dps-backend` package with async SQLAlchemy 2.0 + Alembic, and `dps projects` CLI commands. ADR-0012
+(document store, append-only versioning, async) is written and Accepted. See
+`docs/architecture/ADR/ADR-0012-project-persistence.md`.
+
+The FastAPI HTTP server is the second increment, building on this foundation. The `worktree-m5-
+artifact-generator` branch should be pushed and merged (PR #4) before M6 work merges.
 
 ## Open bugs
 

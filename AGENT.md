@@ -12,7 +12,7 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M6 - Backend (not started) |
+| **Current phase** | M6 - Backend (in progress) |
 | **Last completed** | M5 - Artifact Generator |
 | **Known technical debt** | None |
 
