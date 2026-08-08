@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dps-generation"
+version = "0.2.0"
+description = "Artifact generator for Data Platform Studio: renders a project into artifacts"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Data Platform Studio contributors" }]
+keywords = ["data-platform", "architecture", "artifact-generation", "docker-compose"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+
+# dps-core ONLY. The plugin template a technology declares for a target arrives through a port
+# the core declares and the SDK's registry implements - the same package topology as
+# dps-validation and dps-recommendation. See ADR-0006 and ADR-0011.
+dependencies = ["dps-core", "jinja2>=3.1", "pyyaml>=6.0"]
+
+[project.urls]
+Homepage = "https://github.com/dps/data-platform-studio"
+
+[tool.hatch.build.targets.wheel]
+# PEP 420 namespace package: there is deliberately no src/dps/__init__.py.
+packages = ["src/dps"]
