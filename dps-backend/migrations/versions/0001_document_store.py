@@ -43,8 +43,13 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.PrimaryKeyConstraint("id", name="pk_projects"),
-        sa.UniqueConstraint("name", name="uq_projects_name"),
     )
+    # A unique *index*, not a unique constraint. The two are near-interchangeable in PostgreSQL,
+    # but `unique=True, index=True` on the mapped column renders an index - and the integration
+    # suite compares this migration against the ORM's metadata, so "near-interchangeable" is not
+    # good enough. It is the name a project is looked up by on every read, so it wants the index
+    # either way.
+    op.create_index("ix_projects_name", "projects", ["name"], unique=True)
     op.create_table(
         "project_versions",
         sa.Column(
@@ -87,4 +92,5 @@ def downgrade() -> None:
     """Drop both tables. project_versions first: it holds the foreign key."""
     op.drop_index("ix_project_versions_project_id", table_name="project_versions")
     op.drop_table("project_versions")
+    op.drop_index("ix_projects_name", table_name="projects")
     op.drop_table("projects")
