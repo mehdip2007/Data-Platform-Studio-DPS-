@@ -12,8 +12,8 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M6 - Backend (in progress) |
-| **Last completed** | M5 - Artifact Generator |
+| **Current phase** | M6 - Backend (increment 1 done, HTTP API next) |
+| **Last completed** | M6 increment 1 - persistence and versioning |
 | **Known technical debt** | None |
 
 ### Completed modules
@@ -55,10 +55,22 @@ updated at the end of every milestone and is the fastest way to recover context.
   block generation, no bypass). The postgres reference template is the exemplar.
   `StackCategory.DATA_QUALITY` was added in M2's prep (ADR-0007).
   See ADR-0011.
+- 🔄 **Backend** (M6, increment 1 of 2) - `dps-backend`, depending on `dps-core` only. Projects are
+  persisted as a **document store**: each version is the canonical JSON document the codec already
+  writes to a file, in one JSONB column. No components table, no connections table - a second
+  mapping would be the second representation of one fact that ADR-0003 rejects. Storage is
+  append-only, so rollback is "load version N, save it" rather than a destructive operation.
+  `ProjectRepository` in `dps.core.ports.projects` is the core's **first async port**;
+  `InMemoryProjectRepository` is its default and test double. It carries two loads because the
+  author's version string is deliberately not unique and the repository's counter is:
+  `load(name, version)` takes the newest match, `load_version(name, n)` is the exact address that
+  rollback needs. `dps projects save|list|versions|load|delete`. Column types are dialect-portable
+  so the one behavioural contract runs against SQLite in-process as well as PostgreSQL in CI.
+  See ADR-0012. **The FastAPI HTTP server is increment 2 and does not exist yet.**
 
 ### Not yet built
 
-Backend and persistence (M6), any frontend (M7, M8), deployment (M9), the AI copilot itself (M10,
+The HTTP API (M6 increment 2), any frontend (M7, M8), deployment (M9), the AI copilot itself (M10,
 behind the `Advisor` port M4 already declares).
 
 Do not tell a user that any of these exists, and do not build against a milestone that has not
@@ -165,7 +177,15 @@ See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-docume
 
 ---
 
-## Upcoming milestone: M6 - Backend
+## Upcoming: M6 increment 2 - the HTTP API
 
-FastAPI service, PostgreSQL persistence, project versioning. M6 has not started and needs a design
-pass before implementation.
+FastAPI over the `ProjectRepository`. The repository is already async, so the API is a thin wrapper
+rather than an adaptation layer; the work is in the HTTP shape - status codes, error bodies, what a
+`ProjectNotFoundError` looks like as a 404 - not in the data access.
+
+Worth settling early: whether the API exposes validate/recommend/generate as endpoints over a
+stored project, or only as operations on a submitted one. The first makes the server the place
+work happens; the second keeps it a store. M7's Wizard is the client that decides which is right.
+
+Optimistic concurrency (compare-and-swap on `version_number`) waits on this increment, because a
+conflict needs a client to report it to.

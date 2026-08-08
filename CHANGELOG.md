@@ -6,10 +6,40 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-Milestones **M2 - Plugin SDK**, **M3 - Validation**, **M4 - Recommendation**, and
-**M5 - Artifact Generator**.
+Milestones **M2 - Plugin SDK**, **M3 - Validation**, **M4 - Recommendation**,
+**M5 - Artifact Generator**, and the first increment of **M6 - Backend**.
 
 ### Added
+
+**Persistence** (`dps-backend`, M6 increment 1)
+
+- New workspace package, depending on `dps-core` only (plus `sqlalchemy`, `alembic` and `asyncpg`).
+  Projects are stored as a **document store**: each version is the canonical JSON document
+  `project_to_document` already produces, in one JSONB column. There is no components table and no
+  connections table (ADR-0012).
+- `ProjectRepository` port in `dps.core.ports.projects` - the core's **first async port** - with
+  `ProjectVersionInfo`, `ProjectInfo`, and `InMemoryProjectRepository` as the default and test
+  double. `ProjectNotFoundError` joins the rest of the core's errors in `dps.core.errors`.
+- Storage is **append-only**: every save inserts a new version, nothing updates one, and the only
+  delete removes a whole project. Rollback is "load version N and save it", so reverting appends
+  rather than destroys.
+- Two ways to address a version, because the author's `Project.version` string is deliberately not
+  unique while the repository's counter is: `load(name, version)` resolves an ambiguous string to
+  the newest match, `load_version(name, version_number)` is the exact address. ADR-0012 gained a
+  "Why there are two loads" section - its own rollback story is unimplementable with only the
+  first.
+- Alembic migrations, reading `$DPS_DATABASE_URL` - the same variable the application reads, so a
+  migration cannot run against a different database than the code talks to.
+- `dps projects save | list | versions | load | delete`, bridging async to sync with `asyncio.run`
+  at the CLI's outermost boundary. `load` writes to stdout unless `-o` is given; `delete` requires
+  `--yes`, because there is no soft delete.
+- One behavioural contract (`tests/contract/project_repository.py`) run against **every**
+  implementation. Column types are dialect-portable, so the SQLAlchemy repository runs that
+  contract in-process against SQLite - the same class and the same SQL - and the integration suite
+  narrows to what genuinely needs PostgreSQL: JSONB storage, `SELECT ... FOR UPDATE` under
+  concurrency, and that the migration matches the ORM (`compare_metadata`).
+- CI gained a `postgres:16` service so those PostgreSQL-only assertions run rather than skip.
+- Dev dependencies: `pytest-asyncio` (strict mode - an async test says so) and `aiosqlite`.
 
 **Artifact generator** (`dps-generation`)
 
