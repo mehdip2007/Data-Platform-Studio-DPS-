@@ -9,6 +9,7 @@ Depends on ``dps-core`` ONLY, mirroring ``dps-validation`` (ADR-0006, ADR-0011).
 registry, the same way ``dps-validation`` receives its ports.
 """
 
+from dps.generation.engine import Generator
 from dps.generation.report import GenerationProblem, GenerationReport
 
 __version__ = "0.2.0"
@@ -16,5 +17,6 @@ __version__ = "0.2.0"
 __all__ = [
     "GenerationProblem",
     "GenerationReport",
+    "Generator",
     "__version__",
 ]
