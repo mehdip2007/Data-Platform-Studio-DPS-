@@ -13,8 +13,10 @@ from dps.core.ports import (
     ComponentRuleProvider,
     NoComponentRules,
     PermissiveSettingsResolver,
+    PermissiveTemplateProvider,
     RuleContext,
     SettingsSchemaResolver,
+    TemplateProvider,
     context_for,
 )
 
@@ -112,6 +114,15 @@ class TestNoComponentRules:
         assert NoComponentRules().issues_for(component, context_for(project)) == ()
 
 
+class TestPermissiveTemplateProvider:
+    def test_satisfies_the_protocol(self) -> None:
+        provider: TemplateProvider = PermissiveTemplateProvider()
+        assert isinstance(provider, TemplateProvider)
+
+    def test_knows_no_templates(self) -> None:
+        assert PermissiveTemplateProvider().template_for("postgres", "docker-compose") is None
+
+
 class TestRuleContext:
     def test_carries_the_project_and_derives_the_graph(self) -> None:
         project = Project(name="demo").with_component(
@@ -191,3 +202,15 @@ class TestProtocolConformance:
         issues = provider.issues_for(project.component("db"), context_for(project))
         assert len(issues) == 1
         assert issues[0].severity is Severity.WARNING
+
+    def test_a_plugin_style_provider_satisfies_the_template_protocol(self) -> None:
+        class FakeRegistry:
+            def template_for(self, technology: str, target: str) -> str | None:
+                if technology == "postgres" and target == "docker-compose":
+                    return "image: postgres:16\n"
+                return None
+
+        registry: TemplateProvider = FakeRegistry()
+        assert isinstance(registry, TemplateProvider)
+        assert registry.template_for("postgres", "docker-compose") == "image: postgres:16\n"
+        assert registry.template_for("postgres", "helm") is None

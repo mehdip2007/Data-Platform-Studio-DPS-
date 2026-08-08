@@ -21,6 +21,10 @@ from dps.core.ports.technology_catalog import (
     TechnologyCatalog,
     TechnologyProfile,
 )
+from dps.core.ports.templates import (
+    PermissiveTemplateProvider,
+    TemplateProvider,
+)
 
 __all__ = [
     "ComponentRuleProvider",
@@ -28,9 +32,11 @@ __all__ = [
     "NoComponentRules",
     "PermissiveSettingsResolver",
     "PermissiveTechnologyCatalog",
+    "PermissiveTemplateProvider",
     "RuleContext",
     "SettingsSchemaResolver",
     "TechnologyCatalog",
     "TechnologyProfile",
+    "TemplateProvider",
     "context_for",
 ]
