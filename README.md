@@ -9,9 +9,9 @@ DAGs, diagrams and documentation.
 
 Everything is derived from one Canonical Project Model. Nothing bypasses it.
 
-> **Status: early.** Milestones M1-M3 are complete: the Canonical Project Model and its file
-> format, the Plugin SDK with the `dps` command, and the validation engine. There is no UI, no API
-> and no generator yet. See [ROADMAP.md](ROADMAP.md).
+> **Status: early.** Milestones M1-M4 are complete: the Canonical Project Model and its file
+> format, the Plugin SDK with the `dps` command, the validation engine, and the deterministic
+> recommendation engine. There is no UI, no API and no generator yet. See [ROADMAP.md](ROADMAP.md).
 
 ## Quickstart
 
@@ -83,6 +83,30 @@ Every issue says what is wrong, **why it matters**, and what to do about it. Cyc
 conflicts and unknown technologies are errors; an incomplete architecture produces warnings, not
 failures. See [docs/validation/](docs/validation/overview.md).
 
+### Recommendation
+
+```bash
+uv run dps recommend docs/examples/minimal-lakehouse.yaml
+```
+
+```
+recommend.connect-streaming-producer:spark:writes-to:kafka
+  Connect 'Stream Processing' to 'Event Bus' (writes-to), addressing 'deps.streaming-without-producer'.
+  components: spark, kafka
+
+recommend.known-technology:minio:postgres  (rejected)
+  Replace 'minio''s unknown technology 'minio' with 'postgres', installed and in the same storage category.
+  -> would introduce: [error] settings.schema minio: Additional properties are not allowed (...)
+
+3 suggestions, 1 rejected
+accept one with: dps recommend --accept ID
+```
+
+Each suggestion is one `Project.with_*` change, verified by actually applying it and
+re-validating the result - the technology swap above is rejected because Postgres does not accept
+MinIO's settings, not silently offered anyway. `--accept ID` applies a suggestion and saves the
+project; not applying is how you reject one. See [docs/recommendation/](docs/recommendation/overview.md).
+
 ## Development
 
 ```bash
@@ -123,18 +147,19 @@ uv run pre-commit install
 ## Repository layout
 
 ```
-core/            dps-core: the Canonical Project Model and the ports outer layers implement
-dps-plugin-sdk/  dps-plugin-sdk: plugin manifest, discovery, and registry
-dps-validation/  dps-validation: the rules that explain why an architecture is wrong
-dps-cli/         dps-cli: the `dps` command
-plugins/         one isolated plugin per supported technology
-backend/         FastAPI service                                        (M6)
-frontend/        Next.js Wizard and Canvas                              (M7, M8)
-templates/       Jinja2 templates for generated artifacts               (M5)
-deployments/     deployment assets                                      (M9)
-tests/           unit, property and integration suites
-scripts/         developer and CI utilities
-docs/            architecture, ADRs, module docs, examples, reference
+core/               dps-core: the Canonical Project Model and the ports outer layers implement
+dps-plugin-sdk/     dps-plugin-sdk: plugin manifest, discovery, and registry
+dps-validation/     dps-validation: the rules that explain why an architecture is wrong
+dps-recommendation/ dps-recommendation: proposed fixes for what validation finds wrong
+dps-cli/            dps-cli: the `dps` command
+plugins/            one isolated plugin per supported technology
+backend/            FastAPI service                                        (M6)
+frontend/           Next.js Wizard and Canvas                              (M7, M8)
+templates/          Jinja2 templates for generated artifacts               (M5)
+deployments/        deployment assets                                      (M9)
+tests/              unit, property and integration suites
+scripts/            developer and CI utilities
+docs/               architecture, ADRs, module docs, examples, reference
 ```
 
 Dependencies point inward: `core/` never imports from `backend/`, `frontend/` or `plugins/`. Where
@@ -153,6 +178,7 @@ layer implements it.
 | [Project Model](docs/project-model/overview.md) | The module that everything else reads from |
 | [Plugin SDK](docs/plugin-sdk/overview.md) | Writing, distributing and discovering plugins |
 | [Validation](docs/validation/overview.md) | The rules, and how to add one |
+| [Recommendation](docs/recommendation/overview.md) | How suggestions are proposed and verified |
 | [CLI](docs/cli/overview.md) | The `dps` command |
 
 ## License

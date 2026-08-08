@@ -11,6 +11,7 @@ members = [
     "dps-cli",
     "dps-core",
     "dps-plugin-sdk",
+    "dps-recommendation",
     "dps-validation",
     "dps-workspace",
 ]
@@ -159,12 +160,16 @@ source = { editable = "dps-cli" }
 dependencies = [
     { name = "dps-core" },
     { name = "dps-plugin-sdk" },
+    { name = "dps-recommendation" },
+    { name = "dps-validation" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "dps-core", editable = "core" },
     { name = "dps-plugin-sdk", editable = "dps-plugin-sdk" },
+    { name = "dps-recommendation", editable = "dps-recommendation" },
+    { name = "dps-validation", editable = "dps-validation" },
 ]
 
 [[package]]
@@ -200,6 +205,21 @@ requires-dist = [
 ]
 
 [[package]]
+name = "dps-recommendation"
+version = "0.2.0"
+source = { editable = "dps-recommendation" }
+dependencies = [
+    { name = "dps-core" },
+    { name = "dps-validation" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "dps-core", editable = "core" },
+    { name = "dps-validation", editable = "dps-validation" },
+]
+
+[[package]]
 name = "dps-validation"
 version = "0.2.0"
 source = { editable = "dps-validation" }
@@ -218,6 +238,7 @@ dependencies = [
     { name = "dps-cli" },
     { name = "dps-core" },
     { name = "dps-plugin-sdk" },
+    { name = "dps-recommendation" },
     { name = "dps-validation" },
 ]
 
@@ -237,6 +258,7 @@ requires-dist = [
     { name = "dps-cli", editable = "dps-cli" },
     { name = "dps-core", editable = "core" },
     { name = "dps-plugin-sdk", editable = "dps-plugin-sdk" },
+    { name = "dps-recommendation", editable = "dps-recommendation" },
     { name = "dps-validation", editable = "dps-validation" },
 ]
 

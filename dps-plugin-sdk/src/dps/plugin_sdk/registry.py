@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING
 import jsonschema
 
 from dps.core.issues import Issue, Severity
+from dps.core.model.enums import StackCategory
 from dps.core.ports.technology_catalog import TechnologyProfile
 from dps.plugin_sdk.capability import load_plugin_rules
 from dps.plugin_sdk.errors import (
@@ -314,10 +315,12 @@ class Registry:
         plugin = self.get(technology)
         if plugin is None:
             return None
-        return TechnologyProfile(
-            technology=plugin.manifest.name,
-            category=plugin.manifest.category,
-            profile=plugin.manifest.profile,
+        return _profile(plugin)
+
+    def technologies_in(self, category: StackCategory) -> tuple[TechnologyProfile, ...]:
+        """Project every plugin declaring this category to its profile, sorted by name."""
+        return tuple(
+            _profile(plugin) for plugin in self.plugins() if plugin.manifest.category == category
         )
 
     # ------------------------------------------------------------------ #
@@ -350,6 +353,15 @@ class Registry:
                 reason=str(exc),
                 plugin_dir=manifest.plugin_dir,
             )
+
+
+def _profile(plugin: RegisteredPlugin) -> TechnologyProfile:
+    """Project one resolved plugin's manifest to the narrow profile the core is allowed to see."""
+    return TechnologyProfile(
+        technology=plugin.manifest.name,
+        category=plugin.manifest.category,
+        profile=plugin.manifest.profile,
+    )
 
 
 def _plugin_defect(component: Component, rule: str, message: str) -> Issue:

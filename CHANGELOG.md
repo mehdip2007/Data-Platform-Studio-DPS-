@@ -6,9 +6,46 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-Milestones **M2 - Plugin SDK** and **M3 - Validation**.
+Milestones **M2 - Plugin SDK**, **M3 - Validation**, and **M4 - Recommendation**.
 
 ### Added
+
+**Recommendation engine** (`dps-recommendation`)
+
+- New workspace package, depending on `dps-core` and `dps-validation`. A deterministic recommender
+  that turns a `ValidationReport`'s issues into proposed fixes a user can review, accept or
+  discard - never a change applied without a human in the loop (ADR-0010).
+- `Suggestion`: a `Protocol` over one `Project.with_*` derivation, not a whole candidate project or
+  a generic patch. Reviewable one change at a time, and every suggestion is verified by actually
+  applying it and re-validating the result - a suggestion that would introduce a new error is
+  rejected, never silently offered. Two concrete implementations: `AddConnection` and
+  `UpdateComponentTechnology`.
+- `RecommendationRule`, structurally identical to a validation rule but proposing instead of
+  detecting. `ConnectExistingCounterpart` answers all seven `deps.*` category-level gaps by wiring
+  an *existing* component into the missing role - it never invents a new component, since choosing
+  a technology for a missing layer is a judgement call the deterministic engine has no basis for.
+  `SuggestKnownTechnology` is the one rule allowed to propose a technology swap, and only from an
+  unknown technology to an installed one in the same category.
+- `Advisor`, a port structurally identical to `RecommendationRule`, reserved for the M10 AI
+  copilot. Its output goes through the exact same verify-by-validating gate as a deterministic
+  rule's - the AI never edits the model directly, and nothing it proposes is trusted more than a
+  rule's own suggestion.
+- `RecommendationReport`: three buckets - accepted suggestions, rejections (with the reason), and
+  failures (a rule that raised, or a suggestion whose own `apply` raised) - sorted, queryable, and
+  never silent about what went wrong.
+- `TechnologyCatalog.technologies_in(category)`, so a recommender can answer "what could fill this
+  layer" - the one question `profile_for` cannot.
+
+**CLI**
+
+- `dps recommend [FILE]` - every open suggestion, rejection and failure, then a one-line summary.
+  `--accept ID` applies one suggestion and saves the project (`-o FILE` to save elsewhere); not
+  applying is how you reject one.
+
+**Architecture**
+
+- ADR-0010: recommendation representation - a `Suggestion` as one `with_*` derivation, verified by
+  re-validating the candidate it produces.
 
 **Validation engine** (`dps-validation`)
 
@@ -144,10 +181,10 @@ Found by review before release, so no released version carries them:
 
 ### Notes
 
-510 tests, 99% branch coverage, enforced per package. Four distributions in one uv workspace
-(`dps-core`, `dps-plugin-sdk`, `dps-validation`, `dps-cli`), all under the `dps` PEP 420
-namespace. The test tree is now a package, so shared builders are imported and type-checked like
-any other module.
+592 tests, coverage enforced per package (90% floor, comfortably exceeded). Five distributions in
+one uv workspace (`dps-core`, `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-cli`),
+all under the `dps` PEP 420 namespace. The test tree is now a package, so shared builders are
+imported and type-checked like any other module.
 
 ## [0.2.0] - 2026-08-02
 

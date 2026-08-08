@@ -9,6 +9,7 @@ Subcommands:
 - ``dps plugins show NAME`` - one plugin's manifest.
 - ``dps plugins lint``      - problems: plugins that failed to load, and non-fatal warnings.
 - ``dps validate [FILE]``   - what is wrong with a project, and why.
+- ``dps recommend [FILE]``  - fixes the validator's issues suggest, and a way to accept one.
 
 The interface is deliberately stdlib-only (``argparse``) to keep the dependency surface minimal.
 """
@@ -22,14 +23,17 @@ from typing import TYPE_CHECKING
 
 from dps.core.errors import DpsError
 from dps.core.issues import Severity
-from dps.core.serialization import load_project
+from dps.core.serialization import load_project, save_project
 from dps.plugin_sdk.registry import Registry
 from dps.plugin_sdk.sources import EntryPointSource, FilesystemSource, PluginSource
+from dps.recommendation import Recommender
 from dps.validation import Validator
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from dps.core.model import Project
+    from dps.recommendation import RecommendationReport
     from dps.validation import ValidationReport
 
 __all__ = ["main"]
@@ -57,6 +61,8 @@ def main(argv: Sequence[str] | None = None, registry: Registry | None = None) ->
         return _run_plugins(args, registry)
     if args.command == "validate":
         return _run_validate(args, registry)
+    if args.command == "recommend":
+        return _run_recommend(args, registry)
 
     parser.print_help()
     return 0
@@ -106,6 +112,29 @@ def _build_parser() -> argparse.ArgumentParser:
         "--warnings-as-errors",
         action="store_true",
         help="Exit non-zero on warnings too, not just errors.",
+    )
+
+    recommend = subparsers.add_parser(
+        "recommend",
+        parents=[common],
+        help="Propose fixes for a project's validation issues.",
+    )
+    recommend.add_argument(
+        "project",
+        nargs="?",
+        default=DEFAULT_PROJECT_FILE,
+        help=f"Project file to check (default: {DEFAULT_PROJECT_FILE}).",
+    )
+    recommend.add_argument(
+        "--accept",
+        metavar="ID",
+        help="Apply one suggestion by id and save the project. Not applying is how you reject one.",
+    )
+    recommend.add_argument(
+        "-o",
+        "--output",
+        metavar="FILE",
+        help="Where to save with --accept (default: overwrite the project file).",
     )
 
     return parser
@@ -272,3 +301,81 @@ def _print_report(report: ValidationReport, project_name: str) -> int:
                 print(f"     -> {issue.remedy}")
     print(f"\n{project_name}: {report.summary()}")
     return 0
+
+
+# --------------------------------------------------------------------------- #
+# recommend                                                                    #
+# --------------------------------------------------------------------------- #
+
+
+def _run_recommend(args: argparse.Namespace, registry: Registry | None) -> int:
+    """Load a project, propose fixes for its validation issues, print or apply one."""
+    path = Path(args.project)
+    if not path.is_file():
+        print(f"dps: no project file at {path}.", file=sys.stderr)
+        if args.project == DEFAULT_PROJECT_FILE:
+            print(
+                f"dps: pass a path, or create {DEFAULT_PROJECT_FILE} in this directory.",
+                file=sys.stderr,
+            )
+        return 1
+
+    try:
+        project = load_project(path)
+    except (DpsError, ValueError) as exc:
+        print(f"dps: could not read {path}:\n{exc}", file=sys.stderr)
+        return 1
+
+    registry = registry if registry is not None else _registry_for(args)
+    validator = Validator(catalog=registry, settings=registry, component_rules=registry)
+    issues = validator.validate(project).issues
+    report = Recommender(catalog=registry, validator=validator).recommend(project, issues)
+
+    if args.accept is not None:
+        return _accept_suggestion(report, project, path, args)
+
+    _print_recommendation_report(report)
+    _report_problems(registry)
+    return 0
+
+
+def _accept_suggestion(
+    report: RecommendationReport, project: Project, path: Path, args: argparse.Namespace
+) -> int:
+    """Apply one suggestion by id and save the result."""
+    suggestion = report.by_id(args.accept)
+    if suggestion is None:
+        print(
+            f"dps: no suggestion {args.accept!r}. Run 'dps recommend' to see available ids.",
+            file=sys.stderr,
+        )
+        return 1
+
+    updated = suggestion.apply(project)
+    output = Path(args.output) if args.output else path
+    save_project(updated, output)
+    print(f"dps: applied {suggestion.id!r}, wrote {output}.")
+    return 0
+
+
+def _print_recommendation_report(report: RecommendationReport) -> None:
+    """Print every suggestion, rejection and failure, then a one-line summary."""
+    for suggestion in report.suggestions:
+        print(f"\n{suggestion.id}")
+        print(f"  {suggestion.summary}")
+        if suggestion.components:
+            print(f"  components: {', '.join(suggestion.components)}")
+
+    for rejected in report.rejected:
+        print(f"\n{rejected.suggestion.id}  (rejected)")
+        print(f"  {rejected.suggestion.summary}")
+        print(f"  -> {rejected.reason}")
+
+    for failure in report.failures:
+        mark = _SEVERITY_MARK[failure.severity]
+        print(f"\n{mark}  {failure.rule}")
+        print(f"  {failure.message}")
+
+    print(f"\n{report.summary()}")
+    if report.suggestions:
+        print("accept one with: dps recommend --accept ID")

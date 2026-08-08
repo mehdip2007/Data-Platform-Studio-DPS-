@@ -95,6 +95,21 @@ class TechnologyCatalog(Protocol):
         """
         ...
 
+    def technologies_in(self, category: StackCategory) -> tuple[TechnologyProfile, ...]:
+        """Return every known technology belonging to a stack category.
+
+        Added for the recommendation engine (M4, ADR-0010): the one question ``profile_for``
+        cannot answer is "what could fill this layer", which a recommender needs to turn "no
+        plugin provides this technology" into a concrete, installed alternative.
+
+        Args:
+            category: The stack layer to look in.
+
+        Returns:
+            Matching technologies, in an implementation-defined but stable order.
+        """
+        ...
+
 
 class PermissiveTechnologyCatalog:
     """A catalog that knows no technologies and profiles nothing.
@@ -114,3 +129,14 @@ class PermissiveTechnologyCatalog:
             Always ``None``.
         """
         return None
+
+    def technologies_in(self, category: StackCategory) -> tuple[TechnologyProfile, ...]:  # noqa: ARG002
+        """Return no technologies: this catalog knows none.
+
+        Args:
+            category: Ignored.
+
+        Returns:
+            Always an empty tuple.
+        """
+        return ()

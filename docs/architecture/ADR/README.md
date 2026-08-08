@@ -17,6 +17,7 @@ outlives a single release, it needs an ADR.
 | [0007](ADR-0007-data-quality-category.md) | Add `DATA_QUALITY` to `StackCategory` | Accepted | M2 |
 | [0008](ADR-0008-validation-engine.md) | The validation engine | Accepted | M3 |
 | [0009](ADR-0009-capability-module-contract.md) | The capability module contract | Accepted | M3 |
+| [0010](ADR-0010-recommendation-representation.md) | Recommendation representation and the deterministic recommender | Accepted | M4 |
 
 ## Writing one
 
