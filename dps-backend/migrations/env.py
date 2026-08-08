@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from alembic import context
 
-from dps.backend.engine import DATABASE_URL_ENV, create_engine, database_url
+from dps.backend.database import DATABASE_URL_ENV, create_engine, database_url
 from dps.backend.tables import Base
 
 if TYPE_CHECKING:
