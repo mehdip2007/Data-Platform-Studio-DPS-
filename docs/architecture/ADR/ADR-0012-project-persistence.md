@@ -69,10 +69,24 @@ database controls the integer.
 ### 3. A `ProjectRepository` port in core, implemented by `dps-backend`
 
 The core declares `ProjectRepository` - a `typing.Protocol` in `dps.core.ports.projects` - with
-five methods: `save`, `load`, `list_versions`, `list_projects`, `delete`. The `dps-backend`
-package provides `SqlAlchemyProjectRepository`, the real implementation. An
+six methods: `save`, `load`, `load_version`, `list_versions`, `list_projects`, `delete`. The
+`dps-backend` package provides `SqlAlchemyProjectRepository`, the real implementation. An
 `InMemoryProjectRepository` ships in core as the default and the test double, mirroring the
 `Permissive*` defaults the other ports carry.
+
+**Why there are two loads.** Decision 2 makes `user_version` deliberately non-unique: the author
+controls the string, and nothing requires them to bump it between saves. A single
+`load(name, version)` therefore cannot be both the convenient address and the exact one. The two
+are split:
+
+- `load(name, version)` takes the author's string and resolves an ambiguous match to the **newest**
+  version carrying it, which is what someone typing a version they recognise means.
+- `load_version(name, version_number)` takes the repository's counter, which is unique by
+  construction.
+
+The exact form is not a convenience. This decision's own rollback story - "revert to version N is
+load version N and save it as N+1" - is unimplementable without an address that means exactly one
+version, which the author's string does not.
 
 This follows the pattern the four existing ports (settings, catalog, component rules, templates)
 already established. The core never imports SQLAlchemy; the test suite for core needs no database;
@@ -144,8 +158,13 @@ repository for async later is not.
 
 ## Consequences
 
-- `dps-core` gains one port (`ProjectRepository`) and two value types (`ProjectVersionInfo`,
-  `ProjectInfo`), both additive and requiring no change to existing project files or tests.
+- `dps-core` gains one port (`ProjectRepository`), two value types (`ProjectVersionInfo`,
+  `ProjectInfo`) and one error (`ProjectNotFoundError`, in `dps.core.errors` with every other core
+  error). All additive; no existing project file or test changes.
+- The core gains its first `async` public surface. Every other port is a synchronous query, so
+  `ProjectRepository` is the one place a consumer needs an event loop - `asyncio.run` in the CLI,
+  natively in the future API. The test suite gains `pytest-asyncio` in strict mode, so an async
+  test has to say so.
 - `dps-backend` is a new package with direct dependencies on `sqlalchemy>=2.0`, `alembic`, and
   `asyncpg`. These are first-time DPS dependencies; none leak into `dps-core`.
 - The `InMemoryProjectRepository` in core makes the port testable without a database. The

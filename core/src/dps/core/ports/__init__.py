@@ -11,6 +11,12 @@ from dps.core.ports.component_rules import (
     RuleContext,
     context_for,
 )
+from dps.core.ports.projects import (
+    InMemoryProjectRepository,
+    ProjectInfo,
+    ProjectRepository,
+    ProjectVersionInfo,
+)
 from dps.core.ports.settings_schema import (
     PermissiveSettingsResolver,
     SettingsSchemaResolver,
@@ -29,10 +35,14 @@ from dps.core.ports.templates import (
 __all__ = [
     "ComponentRuleProvider",
     "DeploymentProfile",
+    "InMemoryProjectRepository",
     "NoComponentRules",
     "PermissiveSettingsResolver",
     "PermissiveTechnologyCatalog",
     "PermissiveTemplateProvider",
+    "ProjectInfo",
+    "ProjectRepository",
+    "ProjectVersionInfo",
     "RuleContext",
     "SettingsSchemaResolver",
     "TechnologyCatalog",
