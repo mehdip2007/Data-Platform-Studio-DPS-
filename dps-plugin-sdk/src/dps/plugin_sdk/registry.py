@@ -1,12 +1,14 @@
 """The plugin registry: discovery, conflict resolution, and the core-port implementations.
 
 The registry collects items from one or more :class:`~dps.plugin_sdk.sources.PluginSource`
-instances, resolves name conflicts (ADR-0006), and implements the two ports the core declares:
+instances, resolves name conflicts (ADR-0006), and implements the three ports the core declares:
 
 - :class:`~dps.core.ports.settings_schema.SettingsSchemaResolver` - answers settings-schema and
   validation questions by reading each plugin's declared JSON Schema.
 - :class:`~dps.core.ports.technology_catalog.TechnologyCatalog` - answers technology-profile
   questions by projecting each plugin's manifest to a ``TechnologyProfile``.
+- :class:`~dps.core.ports.templates.TemplateProvider` - answers template-source questions by
+  reading each plugin's declared template files.
 
 The registry is the only place the ``Plugin`` concept becomes real to the rest of the system. The
 core never sees a ``Plugin``; it sees the projections the registry produces. Note that ``Registry``
@@ -322,6 +324,33 @@ class Registry:
         return tuple(
             _profile(plugin) for plugin in self.plugins() if plugin.manifest.category == category
         )
+
+    # ------------------------------------------------------------------ #
+    # TemplateProvider port                                              #
+    # ------------------------------------------------------------------ #
+
+    def template_for(self, technology: str, target: str) -> str | None:
+        """Return a technology's declared template source for one artifact target.
+
+        Unlike the settings schema, a declared-but-unreadable template is not collected as a load
+        failure: it is read lazily, on demand, at generation time rather than eagerly at
+        :meth:`load` time, so a broken template in a plugin nobody is generating from does not
+        block every other command. A missing declaration and an unreadable file are therefore
+        indistinguishable to the caller - both mean "nothing to render" - which the M5 design
+        accepts because the generator reports the resulting skipped component either way.
+        """
+        self.load()
+        plugin = self._plugins.get(technology)
+        if plugin is None:
+            return None
+        raw_path = plugin.manifest.templates.get(target)
+        if raw_path is None:
+            return None
+        try:
+            path = plugin.manifest.resolve_path(raw_path, f"templates.{target}")
+            return path.read_text(encoding="utf-8")
+        except (ManifestPathEscapeError, OSError):
+            return None
 
     # ------------------------------------------------------------------ #
     # Schema loading                                                     #
