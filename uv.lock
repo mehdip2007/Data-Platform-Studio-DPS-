@@ -160,6 +160,7 @@ version = "0.2.0"
 source = { editable = "dps-cli" }
 dependencies = [
     { name = "dps-core" },
+    { name = "dps-generation" },
     { name = "dps-plugin-sdk" },
     { name = "dps-recommendation" },
     { name = "dps-validation" },
@@ -168,6 +169,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "dps-core", editable = "core" },
+    { name = "dps-generation", editable = "dps-generation" },
     { name = "dps-plugin-sdk", editable = "dps-plugin-sdk" },
     { name = "dps-recommendation", editable = "dps-recommendation" },
     { name = "dps-validation", editable = "dps-validation" },

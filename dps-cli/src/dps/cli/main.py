@@ -10,6 +10,7 @@ Subcommands:
 - ``dps plugins lint``      - problems: plugins that failed to load, and non-fatal warnings.
 - ``dps validate [FILE]``   - what is wrong with a project, and why.
 - ``dps recommend [FILE]``  - fixes the validator's issues suggest, and a way to accept one.
+- ``dps generate [FILE] -o DIR`` - render a validated project into Docker Compose artifacts.
 
 The interface is deliberately stdlib-only (``argparse``) to keep the dependency surface minimal.
 """
@@ -24,6 +25,7 @@ from typing import TYPE_CHECKING
 from dps.core.errors import DpsError
 from dps.core.issues import Severity
 from dps.core.serialization import load_project, save_project
+from dps.generation import Generator
 from dps.plugin_sdk.registry import Registry
 from dps.plugin_sdk.sources import EntryPointSource, FilesystemSource, PluginSource
 from dps.recommendation import Recommender
@@ -33,6 +35,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from dps.core.model import Project
+    from dps.generation import GenerationReport
     from dps.recommendation import RecommendationReport
     from dps.validation import ValidationReport
 
@@ -63,6 +66,8 @@ def main(argv: Sequence[str] | None = None, registry: Registry | None = None) ->
         return _run_validate(args, registry)
     if args.command == "recommend":
         return _run_recommend(args, registry)
+    if args.command == "generate":
+        return _run_generate(args, registry)
 
     parser.print_help()
     return 0
@@ -135,6 +140,25 @@ def _build_parser() -> argparse.ArgumentParser:
         "--output",
         metavar="FILE",
         help="Where to save with --accept (default: overwrite the project file).",
+    )
+
+    generate = subparsers.add_parser(
+        "generate",
+        parents=[common],
+        help="Render a validated project into deployment artifacts.",
+    )
+    generate.add_argument(
+        "project",
+        nargs="?",
+        default=DEFAULT_PROJECT_FILE,
+        help=f"Project file to generate from (default: {DEFAULT_PROJECT_FILE}).",
+    )
+    generate.add_argument(
+        "-o",
+        "--output",
+        metavar="DIR",
+        required=True,
+        help="Directory to write artifacts into. Created if absent; overwritten wholesale.",
     )
 
     return parser
@@ -379,3 +403,63 @@ def _print_recommendation_report(report: RecommendationReport) -> None:
     print(f"\n{report.summary()}")
     if report.suggestions:
         print("accept one with: dps recommend --accept ID")
+
+
+# --------------------------------------------------------------------------- #
+# generate                                                                     #
+# --------------------------------------------------------------------------- #
+
+
+def _run_generate(args: argparse.Namespace, registry: Registry | None) -> int:
+    """Load a project, validate it, and if clean render deployment artifacts."""
+    path = Path(args.project)
+    if not path.is_file():
+        print(f"dps: no project file at {path}.", file=sys.stderr)
+        if args.project == DEFAULT_PROJECT_FILE:
+            print(
+                f"dps: pass a path, or create {DEFAULT_PROJECT_FILE} in this directory.",
+                file=sys.stderr,
+            )
+        return 1
+
+    try:
+        project = load_project(path)
+    except (DpsError, ValueError) as exc:
+        print(f"dps: could not read {path}:\n{exc}", file=sys.stderr)
+        return 1
+
+    registry = registry if registry is not None else _registry_for(args)
+    report = Validator(catalog=registry, settings=registry, component_rules=registry).validate(
+        project
+    )
+
+    if report.errors:
+        print("dps: cannot generate from a project with validation errors:", file=sys.stderr)
+        _print_report(report, project.name)
+        return 1
+
+    gen_report = Generator(templates=registry).generate(project)
+
+    if not gen_report.artifacts:
+        _print_generation_problems(gen_report)
+        print("dps: nothing was generated.", file=sys.stderr)
+        return 1
+
+    output = Path(args.output)
+    output.mkdir(parents=True, exist_ok=True)
+    for rel_path, content in gen_report.artifacts.items():
+        destination = output / rel_path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(content, encoding="utf-8")
+        print(f"wrote {destination}")
+
+    _print_generation_problems(gen_report)
+    _report_problems(registry)
+    return 0
+
+
+def _print_generation_problems(report: GenerationReport) -> None:
+    """Print generation problems to stderr, one per line, naming the component."""
+    for problem in report.problems:
+        where = f"[{problem.component_id}] " if problem.component_id else ""
+        print(f"dps: {where}{problem.message}", file=sys.stderr)
