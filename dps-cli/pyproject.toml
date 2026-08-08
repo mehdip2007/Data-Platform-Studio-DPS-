@@ -20,11 +20,13 @@ classifiers = [
     "Typing :: Typed",
 ]
 
-# The CLI is the outermost layer: it depends on the core (model, ports) and on
-# the plugin SDK (registry, discovery). Nothing depends on the CLI. See ADR-0001.
+# The CLI is the outermost layer: it depends on the core (model, ports), the plugin SDK (registry,
+# discovery), validation and recommendation. Nothing depends on the CLI. See ADR-0001.
 dependencies = [
     "dps-core",
     "dps-plugin-sdk",
+    "dps-validation",
+    "dps-recommendation",
 ]
 
 [project.scripts]

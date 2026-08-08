@@ -12,8 +12,8 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M4 - Recommendation (not started) |
-| **Last completed** | M3 - Validation |
+| **Current phase** | M5 - Artifact Generator (not started) |
+| **Last completed** | M4 - Recommendation |
 | **Known technical debt** | None |
 
 ### Completed modules
@@ -36,11 +36,21 @@ updated at the end of every milestone and is the fastest way to recover context.
   `dps validate`. Capability modules (`python_module`) are loaded, so a plugin's own rules
   run - `plugins/dbt` is the reference. `Issue` is now one vocabulary shared by every layer.
   510 tests, 99% branch coverage.
+- ✅ **Recommendation Engine** (M4) - `dps-recommendation`, depending on `dps-core` and
+  `dps-validation`. A deterministic recommender that turns a `ValidationReport`'s issues into
+  proposed fixes: `Suggestion` wraps exactly one `Project.with_*` derivation (ADR-0010), verified
+  by applying it and re-validating the candidate - a suggestion that would introduce a new error
+  is rejected, never silently offered. `ConnectExistingCounterpart` answers all seven `deps.*`
+  gaps by wiring an *existing* component in; `SuggestKnownTechnology` swaps an unknown technology
+  for an installed one in the same category. `dps recommend [FILE]`, `--accept ID` to apply and
+  save. `Advisor` is the port M10's AI copilot implements - its output goes through the same
+  verify-by-validating gate as a deterministic rule's. 592 tests total, coverage floor enforced
+  per package.
 
 ### Not yet built
 
-Recommendation (M4), generators (M5), backend and persistence (M6), any frontend (M7, M8),
-deployment (M9).
+Generators (M5), backend and persistence (M6), any frontend (M7, M8), deployment (M9), the AI
+copilot itself (M10, behind the `Advisor` port M4 already declares).
 
 Do not tell a user that any of these exists, and do not build against a milestone that has not
 happened.
@@ -146,17 +156,9 @@ See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-docume
 
 ---
 
-## Upcoming milestone: M4 - Recommendation
+## Upcoming milestone: M5 - Artifact Generator
 
-Two layers, per the charter: a deterministic rule engine first, then the AI architectural advisor
-on top. The AI never edits deployment files - it proposes changes to the project model, and the
-deterministic layer validates every suggestion.
-
-M3 left the input ready. Every `Issue` carries a `remedy` in prose, and several rules know exactly
-what the fix is; M4's job is turning that into a *proposed change to the model* a user can review,
-accept or discard. The immutable model makes the natural shape "derive a candidate project and diff
-it" - which is also the point at which typed project diffing stops being speculative and gets a
-concrete consumer.
-
-Worth settling early: whether a recommendation is a `Project` or a patch. A patch is reviewable one
-change at a time, which is what the AI advisor needs; a whole project is simpler and loses that.
+Jinja2 templates turning a validated `Project` into real deployment artifacts: Docker Compose,
+Helm, Terraform, dbt projects, DAGs, docs and diagrams. Depends on M4 only loosely - a sane default
+is to generate from a project with no outstanding errors, but recommendation is not a hard
+dependency, since a user can fix things by hand.

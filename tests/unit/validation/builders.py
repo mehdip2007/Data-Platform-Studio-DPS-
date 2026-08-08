@@ -55,6 +55,9 @@ class FakeCatalog:
     def profile_for(self, technology: str) -> TechnologyProfile | None:
         return self._known.get(technology)
 
+    def technologies_in(self, category: StackCategory) -> tuple[TechnologyProfile, ...]:
+        return tuple(profile for profile in self._known.values() if profile.category == category)
+
 
 def component(
     component_id: str,

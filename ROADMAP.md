@@ -9,8 +9,8 @@ falls here before building something that depends on a milestone that has not ha
 | **M1** | Project Model | ✅ Done (0.2.0) | Canonical Project Model, file format, schema versioning, plugin seam |
 | **M2** | Plugin SDK | ✅ Done (unreleased) | Plugin discovery, manifest, registry, settings schemas, CLI |
 | **M3** | Validation | ✅ Done (unreleased) | Compatibility rules that explain *why* an architecture is invalid |
-| **M4** | Recommendation | ▶ Next | Deterministic rule engine, then the AI architectural advisor |
-| **M5** | Artifact Generator | Planned | Jinja2 templates: Compose, Helm, Terraform, dbt, DAGs, docs, diagrams |
+| **M4** | Recommendation | ✅ Done (unreleased) | Deterministic rule engine, `dps recommend`, AI-advisor port for M10 |
+| **M5** | Artifact Generator | ▶ Next | Jinja2 templates: Compose, Helm, Terraform, dbt, DAGs, docs, diagrams |
 | **M6** | Backend | Planned | FastAPI service, PostgreSQL persistence, project versioning |
 | **M7** | Wizard | Planned | Guided UI for beginners |
 | **M8** | Canvas | Planned | React Flow canvas for experienced users |
@@ -106,27 +106,46 @@ configuration lives; auto-fix, which belongs to M4.
 [ADR-0008](docs/architecture/ADR/ADR-0008-validation-engine.md) and
 [ADR-0009](docs/architecture/ADR/ADR-0009-capability-module-contract.md).
 
-## Next: M4 - Recommendation
+### M4 - Recommendation (unreleased)
 
-Two layers, per the charter. A **deterministic rule engine** using compatibility rules, and an **AI
-architectural advisor** on top of it. The AI never edits deployment files: it edits the project
-model, and the deterministic layer validates every suggestion it makes.
+Two layers, per the charter. A **deterministic rule engine** using compatibility rules, and a port
+reserved for the **AI architectural advisor** M10 builds on top of it. The AI never edits the
+project model directly: whatever it proposes goes through the same verify-by-validating gate as a
+deterministic rule's own suggestions.
 
 M3 left the input ready. Every issue carries a `remedy` in prose, and several rules know exactly
 what the fix is; M4 turns that into a proposed change to the model a user can review, accept or
 discard.
 
-Scope:
+The open question - a whole candidate `Project`, or a patch - is settled in
+[ADR-0010](docs/architecture/ADR/ADR-0010-recommendation-representation.md): a `Suggestion` wraps
+exactly one `Project.with_*` derivation. Reviewable one change at a time, which is what an AI
+advisor needs, and simple enough that verifying one means applying it and re-validating the
+result - no separate diff or patch format to keep in sync with the model.
+
+Scope delivered:
 
 - A deterministic recommender over the validation report and the technology catalog: given what is
-  wrong and what plugins exist, propose the components and connections that would fix it
-- A representation for a proposal. **The open question:** a whole candidate `Project`, or a patch?
-  A patch is reviewable one change at a time, which is what the advisor needs; a project is simpler
-  and loses that. This is where typed project diffing stops being speculative and gets a consumer.
-- `dps recommend`, and an accept/reject flow
-- The AI layer behind a port, so the deterministic engine works without it
+  wrong and what plugins exist, proposes the components and connections that would fix it -
+  `ConnectExistingCounterpart` answers all seven `deps.*` category-level gaps, `SuggestKnownTechnology`
+  swaps an unknown technology for an installed one in the same category
+- `Suggestion`, `RecommendationRule`, `RecommendationReport` and the `Recommender` engine, each
+  mirroring its validation-engine counterpart: one rule that raises, or one suggestion that cannot
+  be applied, is reported as a failure and never stops the run
+- `dps recommend [FILE]`, with `--accept ID` to apply one suggestion and save the project
+- `Advisor`, the AI layer's port - structurally identical to `RecommendationRule` - so the
+  deterministic engine works, and is fully useful, without it
 
-Depends on M3. Blocks nothing structurally, but M7's Wizard is much weaker without it.
+71 tests in `dps-recommendation`, plus CLI coverage. See
+[docs/recommendation/](docs/recommendation/overview.md) and
+[ADR-0010](docs/architecture/ADR/ADR-0010-recommendation-representation.md).
+
+## Next: M5 - Artifact Generator
+
+Jinja2 templates turning a validated `Project` into real deployment artifacts: Docker Compose,
+Helm, Terraform, dbt projects, DAGs, docs and diagrams. Depends on M4 only in that a sane default
+is to generate from a project with no outstanding errors - recommendation is not a hard dependency,
+since a user can fix things by hand.
 
 ## Deferred, with a reason
 

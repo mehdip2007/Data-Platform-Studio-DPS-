@@ -78,6 +78,14 @@ class TestProtocolConformance:
                     )
                 return None
 
+            def technologies_in(self, category: StackCategory) -> tuple[TechnologyProfile, ...]:
+                known = (self.profile_for("postgres"), self.profile_for("clickhouse"))
+                return tuple(
+                    profile
+                    for profile in known
+                    if profile is not None and profile.category == category
+                )
+
         catalog: TechnologyCatalog = FakeRegistry()
         assert isinstance(catalog, TechnologyCatalog)
 
