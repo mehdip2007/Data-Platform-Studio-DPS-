@@ -29,7 +29,12 @@ requires_dps: ">=0.2"
 # definitions. Every path here resolves inside this directory; escaping it is refused.
 settings_schema: schemas/settings.json
 
-# Reserved fields, deliberately absent until the milestone that consumes them:
+# Reserved field, deliberately absent until the milestone that consumes it:
 #
 #   python_module:  a capability module contributing validation rules   (loaded in M3)
-#   templates:      target -> Jinja2 template path                      (consumed in M5)
+
+# The Docker Compose fragment for this technology (M5). Renders to a YAML mapping of
+# technology-specific keys only - the engine adds ports, volumes, environment placeholders for
+# secrets, resource limits and startup order (docs/generation/api.md has the full contract).
+templates:
+  docker-compose: templates/docker-compose.yml.j2

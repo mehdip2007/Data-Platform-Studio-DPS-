@@ -660,3 +660,11 @@ class TestTemplateProviderPort:
         )
         registry = Registry(sources=[FilesystemSource([tmp_path], use_defaults=False)])
         assert registry.template_for("pg", "docker-compose") is None
+
+    def test_the_real_postgres_plugin_declares_a_docker_compose_template(self) -> None:
+        repo_root = Path(__file__).resolve().parents[3]
+        plugins_dir = repo_root / "plugins"
+        registry = Registry(sources=[FilesystemSource([plugins_dir], use_defaults=False)])
+        source = registry.template_for("postgres", "docker-compose")
+        assert source is not None
+        assert "image: postgres" in source

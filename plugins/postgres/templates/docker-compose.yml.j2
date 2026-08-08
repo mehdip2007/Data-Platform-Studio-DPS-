@@ -1,0 +1,7 @@
+image: postgres:{{ component.version or "16" }}
+{% if component.settings %}
+environment:
+{% for key, value in component.settings.items() %}
+  - {{ key | upper }}={{ value }}
+{% endfor %}
+{% endif %}
