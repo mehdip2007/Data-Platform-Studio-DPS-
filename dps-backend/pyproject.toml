@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dps-backend"
+version = "0.2.0"
+description = "Persistence for Data Platform Studio: a versioned document store for projects"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Data Platform Studio contributors" }]
+keywords = ["data-platform", "architecture", "persistence", "postgresql"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+
+# dps-core ONLY, plus the database stack. The core declares ProjectRepository; this package
+# implements it. Nothing here leaks back into the core - it does not import SQLAlchemy and its
+# tests need no database. See ADR-0001 and ADR-0012.
+dependencies = [
+    "dps-core",
+    "sqlalchemy[asyncio]>=2.0",
+    "alembic>=1.13",
+    "asyncpg>=0.29",
+]
+
+[project.urls]
+Homepage = "https://github.com/dps/data-platform-studio"
+
+[tool.hatch.build.targets.wheel]
+# PEP 420 namespace package: there is deliberately no src/dps/__init__.py.
+packages = ["src/dps"]

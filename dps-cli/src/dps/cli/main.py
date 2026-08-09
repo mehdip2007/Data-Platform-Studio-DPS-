@@ -10,20 +10,30 @@ Subcommands:
 - ``dps plugins lint``      - problems: plugins that failed to load, and non-fatal warnings.
 - ``dps validate [FILE]``   - what is wrong with a project, and why.
 - ``dps recommend [FILE]``  - fixes the validator's issues suggest, and a way to accept one.
+- ``dps generate [FILE] -o DIR`` - render a validated project into Docker Compose artifacts.
+- ``dps projects ...``       - save, list and load projects from the versioned store.
 
 The interface is deliberately stdlib-only (``argparse``) to keep the dependency surface minimal.
+
+``dps projects`` is the one group that touches an async API. The bridge is a single
+``asyncio.run`` at this outermost boundary (ADR-0012); nothing below the CLI is synchronous, and
+nothing above it needs to know that.
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import sys
+from datetime import UTC
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from dps.core.errors import DpsError
+from dps.backend import SqlAlchemyProjectRepository, create_engine, database_url
+from dps.core.errors import DpsError, ProjectNotFoundError
 from dps.core.issues import Severity
-from dps.core.serialization import load_project, save_project
+from dps.core.serialization import dump_project, load_project, save_project
+from dps.generation import Generator
 from dps.plugin_sdk.registry import Registry
 from dps.plugin_sdk.sources import EntryPointSource, FilesystemSource, PluginSource
 from dps.recommendation import Recommender
@@ -31,8 +41,11 @@ from dps.validation import Validator
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from datetime import datetime
 
     from dps.core.model import Project
+    from dps.core.ports import ProjectRepository
+    from dps.generation import GenerationReport
     from dps.recommendation import RecommendationReport
     from dps.validation import ValidationReport
 
@@ -42,7 +55,11 @@ __all__ = ["main"]
 DEFAULT_PROJECT_FILE = "dps.project.yaml"
 
 
-def main(argv: Sequence[str] | None = None, registry: Registry | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None,
+    registry: Registry | None = None,
+    repository: ProjectRepository | None = None,
+) -> int:
     """Entry point for the ``dps`` command.
 
     Args:
@@ -50,6 +67,8 @@ def main(argv: Sequence[str] | None = None, registry: Registry | None = None) ->
         registry: An explicit registry, bypassing discovery configuration. The injection seam that
             lets the CLI be tested without depending on what happens to be installed on the
             machine running the tests.
+        repository: An explicit project store, bypassing ``$DPS_DATABASE_URL``. The same seam for
+            the same reason: the CLI's tests should not need a database.
 
     Returns:
         A process exit code.
@@ -63,6 +82,10 @@ def main(argv: Sequence[str] | None = None, registry: Registry | None = None) ->
         return _run_validate(args, registry)
     if args.command == "recommend":
         return _run_recommend(args, registry)
+    if args.command == "generate":
+        return _run_generate(args, registry)
+    if args.command == "projects":
+        return _run_projects(args, repository)
 
     parser.print_help()
     return 0
@@ -137,7 +160,94 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Where to save with --accept (default: overwrite the project file).",
     )
 
+    generate = subparsers.add_parser(
+        "generate",
+        parents=[common],
+        help="Render a validated project into deployment artifacts.",
+    )
+    generate.add_argument(
+        "project",
+        nargs="?",
+        default=DEFAULT_PROJECT_FILE,
+        help=f"Project file to generate from (default: {DEFAULT_PROJECT_FILE}).",
+    )
+    generate.add_argument(
+        "-o",
+        "--output",
+        metavar="DIR",
+        required=True,
+        help="Directory to write artifacts into. Created if absent; overwritten wholesale.",
+    )
+
+    _add_projects_parser(subparsers)
+
     return parser
+
+
+def _add_projects_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Build ``dps projects`` and its subcommands.
+
+    Split out of :func:`_build_parser` rather than inlined: five subcommands of its own would make
+    one function that does nothing but configure argparse the longest in the module.
+    """
+    projects = subparsers.add_parser(
+        "projects",
+        help="Save, list and load projects from the versioned store.",
+    )
+    projects.add_argument(
+        "--database-url",
+        metavar="URL",
+        help=(
+            "Async SQLAlchemy URL for the project store. Overrides $DPS_DATABASE_URL. "
+            "There is no default: silently writing to a local database when the intended one "
+            "was not configured is worse than refusing."
+        ),
+    )
+    actions = projects.add_subparsers(dest="projects_command", required=True)
+
+    save = actions.add_parser("save", help="Store a project file as a new version.")
+    save.add_argument(
+        "project",
+        nargs="?",
+        default=DEFAULT_PROJECT_FILE,
+        help=f"Project file to store (default: {DEFAULT_PROJECT_FILE}).",
+    )
+
+    actions.add_parser("list", help="Every project in the store.")
+
+    versions = actions.add_parser("versions", help="Every version of one project, newest first.")
+    versions.add_argument("name", help="The project's name.")
+
+    load = actions.add_parser("load", help="Write a stored project out as YAML.")
+    load.add_argument("name", help="The project's name.")
+    load.add_argument(
+        "-o",
+        "--output",
+        metavar="FILE",
+        help="Where to write it. Default is stdout, so nothing is overwritten by accident.",
+    )
+    # Mutually exclusive: the two address a version in different vocabularies, and accepting both
+    # would mean silently preferring one over what the user also asked for.
+    which = load.add_mutually_exclusive_group()
+    which.add_argument(
+        "--version",
+        metavar="V",
+        help="The author's version string. Resolves to the newest version carrying it.",
+    )
+    which.add_argument(
+        "--version-number",
+        metavar="N",
+        type=int,
+        help="The store's own counter, from `dps projects versions`. Addresses exactly one.",
+    )
+
+    delete = actions.add_parser("delete", help="Remove a project and every version of it.")
+    delete.add_argument("name", help="The project's name.")
+    delete.add_argument(
+        "--yes",
+        action="store_true",
+        help="Confirm the deletion. Required, because there is no undo.",
+    )
 
 
 def _sources_for(args: argparse.Namespace) -> list[PluginSource]:
@@ -379,3 +489,231 @@ def _print_recommendation_report(report: RecommendationReport) -> None:
     print(f"\n{report.summary()}")
     if report.suggestions:
         print("accept one with: dps recommend --accept ID")
+
+
+# --------------------------------------------------------------------------- #
+# generate                                                                     #
+# --------------------------------------------------------------------------- #
+
+
+def _run_generate(args: argparse.Namespace, registry: Registry | None) -> int:
+    """Load a project, validate it, and if clean render deployment artifacts."""
+    path = Path(args.project)
+    if not path.is_file():
+        print(f"dps: no project file at {path}.", file=sys.stderr)
+        if args.project == DEFAULT_PROJECT_FILE:
+            print(
+                f"dps: pass a path, or create {DEFAULT_PROJECT_FILE} in this directory.",
+                file=sys.stderr,
+            )
+        return 1
+
+    try:
+        project = load_project(path)
+    except (DpsError, ValueError) as exc:
+        print(f"dps: could not read {path}:\n{exc}", file=sys.stderr)
+        return 1
+
+    registry = registry if registry is not None else _registry_for(args)
+    report = Validator(catalog=registry, settings=registry, component_rules=registry).validate(
+        project
+    )
+
+    if report.errors:
+        print("dps: cannot generate from a project with validation errors:", file=sys.stderr)
+        _print_report(report, project.name)
+        return 1
+
+    gen_report = Generator(templates=registry).generate(project)
+
+    if not gen_report.artifacts:
+        _print_generation_problems(gen_report)
+        print("dps: nothing was generated.", file=sys.stderr)
+        return 1
+
+    output = Path(args.output)
+    output.mkdir(parents=True, exist_ok=True)
+    for rel_path, content in gen_report.artifacts.items():
+        destination = output / rel_path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(content, encoding="utf-8")
+        print(f"wrote {destination}")
+
+    _print_generation_problems(gen_report)
+    _report_problems(registry)
+    return 0
+
+
+def _print_generation_problems(report: GenerationReport) -> None:
+    """Print generation problems to stderr, one per line, naming the component."""
+    for problem in report.problems:
+        where = f"[{problem.component_id}] " if problem.component_id else ""
+        print(f"dps: {where}{problem.message}", file=sys.stderr)
+
+
+# --------------------------------------------------------------------------- #
+# projects                                                                     #
+# --------------------------------------------------------------------------- #
+
+
+def _run_projects(args: argparse.Namespace, repository: ProjectRepository | None) -> int:
+    """Dispatch a ``dps projects`` subcommand, bridging async to sync.
+
+    The single ``asyncio.run`` in the CLI. Everything below the repository port is async
+    (ADR-0012); this is where that stops being the caller's problem.
+    """
+    if repository is None:
+        resolved = _repository_for(args)
+        if resolved is None:
+            return 1
+        repository = resolved
+
+    try:
+        return asyncio.run(_dispatch_projects(args, repository))
+    except ProjectNotFoundError as exc:
+        print(f"dps: {exc}", file=sys.stderr)
+        return 1
+    except DpsError as exc:
+        print(f"dps: {exc}", file=sys.stderr)
+        return 1
+
+
+def _repository_for(args: argparse.Namespace) -> ProjectRepository | None:
+    """Build the real repository, or explain why it cannot be built.
+
+    Returns ``None`` after printing the reason, rather than raising: a missing database URL is a
+    configuration mistake with an obvious remedy, not an internal error worth a traceback.
+    """
+    url = args.database_url or database_url()
+    if not url:
+        print(
+            "dps: no project store configured. Set $DPS_DATABASE_URL or pass --database-url, "
+            "e.g. postgresql+asyncpg://localhost/dps. There is deliberately no default: "
+            "writing to a local database when you meant another one is worse than refusing.",
+            file=sys.stderr,
+        )
+        return None
+    try:
+        return SqlAlchemyProjectRepository(create_engine(url))
+    except ValueError as exc:
+        print(f"dps: {exc}", file=sys.stderr)
+        return None
+
+
+async def _dispatch_projects(args: argparse.Namespace, repository: ProjectRepository) -> int:
+    if args.projects_command == "save":
+        return await _projects_save(args, repository)
+    if args.projects_command == "list":
+        return await _projects_list(repository)
+    if args.projects_command == "versions":
+        return await _projects_versions(args, repository)
+    if args.projects_command == "load":
+        return await _projects_load(args, repository)
+    return await _projects_delete(args, repository)
+
+
+async def _projects_save(args: argparse.Namespace, repository: ProjectRepository) -> int:
+    """Store a project file as a new version.
+
+    Not gated on validation, unlike ``dps generate``. Saving work in progress is legitimate - an
+    architecture mid-design is exactly what someone wants to come back to - whereas generating
+    from a broken project produces broken output.
+    """
+    path = Path(args.project)
+    if not path.is_file():
+        print(f"dps: no project file at {path}.", file=sys.stderr)
+        if args.project == DEFAULT_PROJECT_FILE:
+            print(
+                f"dps: pass a path, or create {DEFAULT_PROJECT_FILE} in this directory.",
+                file=sys.stderr,
+            )
+        return 1
+
+    try:
+        project = load_project(path)
+    except (DpsError, ValueError) as exc:
+        print(f"dps: could not read {path}:\n{exc}", file=sys.stderr)
+        return 1
+
+    info = await repository.save(project)
+    print(f"saved {info.name!r} as version {info.version_number} ({info.version})")
+    return 0
+
+
+async def _projects_list(repository: ProjectRepository) -> int:
+    projects = await repository.list_projects()
+    if not projects:
+        print("No projects stored.")
+        return 0
+
+    width = max(len(summary.name) for summary in projects)
+    for summary in projects:
+        plural = "version" if summary.version_count == 1 else "versions"
+        count = f"{summary.version_count} {plural}"
+        print(
+            f"{summary.name:<{width}}  {count:<12}  latest {summary.latest_version}"
+            f"  {_stamp(summary.last_modified)}"
+        )
+    return 0
+
+
+async def _projects_versions(args: argparse.Namespace, repository: ProjectRepository) -> int:
+    """List every version, newest first.
+
+    Both numbers are shown side by side because they are different facts and the author's string
+    is the ambiguous one - seeing them together is what makes ``--version-number`` discoverable.
+    """
+    versions = await repository.list_versions(args.name)
+    print(args.name)
+    width = max(len(info.version) for info in versions)
+    for info in versions:
+        print(f"  {info.version_number:>3}  {info.version:<{width}}  {_stamp(info.created_at)}")
+    return 0
+
+
+async def _projects_load(args: argparse.Namespace, repository: ProjectRepository) -> int:
+    if args.version_number is not None:
+        project = await repository.load_version(args.name, args.version_number)
+    else:
+        project = await repository.load(args.name, args.version)
+
+    content = dump_project(project)
+    if args.output is None:
+        print(content, end="")
+        return 0
+
+    destination = Path(args.output)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(content, encoding="utf-8")
+    print(f"wrote {destination}")
+    return 0
+
+
+async def _projects_delete(args: argparse.Namespace, repository: ProjectRepository) -> int:
+    """Delete a project and every version of it.
+
+    ``--yes`` is required rather than prompting: a prompt is unusable in the CI and scripting
+    cases this command exists for, and there is no soft delete to undo a mistake with.
+    """
+    if not args.yes:
+        versions = await repository.list_versions(args.name)
+        plural = "version" if len(versions) == 1 else "versions"
+        print(
+            f"dps: refusing to delete {args.name!r} without --yes. It has {len(versions)} "
+            f"{plural} and there is no undo: delete removes the project and its entire history.",
+            file=sys.stderr,
+        )
+        return 1
+
+    await repository.delete(args.name)
+    print(f"deleted {args.name!r} and every version of it")
+    return 0
+
+
+def _stamp(moment: datetime) -> str:
+    """Render a timestamp as UTC, to the second.
+
+    Explicitly converted rather than assumed: the store guarantees aware datetimes, and printing
+    a local-time string from one would be a quiet lie about what is recorded.
+    """
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")

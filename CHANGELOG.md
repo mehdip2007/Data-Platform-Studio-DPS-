@@ -6,9 +6,59 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-Milestones **M2 - Plugin SDK**, **M3 - Validation**, and **M4 - Recommendation**.
+Milestones **M2 - Plugin SDK**, **M3 - Validation**, **M4 - Recommendation**,
+**M5 - Artifact Generator**, and the first increment of **M6 - Backend**.
 
 ### Added
+
+**Persistence** (`dps-backend`, M6 increment 1)
+
+- New workspace package, depending on `dps-core` only (plus `sqlalchemy`, `alembic` and `asyncpg`).
+  Projects are stored as a **document store**: each version is the canonical JSON document
+  `project_to_document` already produces, in one JSONB column. There is no components table and no
+  connections table (ADR-0012).
+- `ProjectRepository` port in `dps.core.ports.projects` - the core's **first async port** - with
+  `ProjectVersionInfo`, `ProjectInfo`, and `InMemoryProjectRepository` as the default and test
+  double. `ProjectNotFoundError` joins the rest of the core's errors in `dps.core.errors`.
+- Storage is **append-only**: every save inserts a new version, nothing updates one, and the only
+  delete removes a whole project. Rollback is "load version N and save it", so reverting appends
+  rather than destroys.
+- Two ways to address a version, because the author's `Project.version` string is deliberately not
+  unique while the repository's counter is: `load(name, version)` resolves an ambiguous string to
+  the newest match, `load_version(name, version_number)` is the exact address. ADR-0012 gained a
+  "Why there are two loads" section - its own rollback story is unimplementable with only the
+  first.
+- Alembic migrations, reading `$DPS_DATABASE_URL` - the same variable the application reads, so a
+  migration cannot run against a different database than the code talks to.
+- `dps projects save | list | versions | load | delete`, bridging async to sync with `asyncio.run`
+  at the CLI's outermost boundary. `load` writes to stdout unless `-o` is given; `delete` requires
+  `--yes`, because there is no soft delete.
+- One behavioural contract (`tests/contract/project_repository.py`) run against **every**
+  implementation. Column types are dialect-portable, so the SQLAlchemy repository runs that
+  contract in-process against SQLite - the same class and the same SQL - and the integration suite
+  narrows to what genuinely needs PostgreSQL: JSONB storage, `SELECT ... FOR UPDATE` under
+  concurrency, and that the migration matches the ORM (`compare_metadata`).
+- CI gained a `postgres:16` service so those PostgreSQL-only assertions run rather than skip.
+- Dev dependencies: `pytest-asyncio` (strict mode - an async test says so) and `aiosqlite`.
+
+**Artifact generator** (`dps-generation`)
+
+- New workspace package, depending on `dps-core` only (plus `jinja2` and `pyyaml` for rendering).
+  Renders a validated `Project` into Docker Compose via plugin-supplied Jinja2 templates (ADR-0011).
+- `TemplateProvider` port in `dps.core.ports.templates` - the fourth port the `Registry` implements
+  structally. The generator reaches the plugin world exclusively through this port; it never
+  imports the SDK.
+- Template/engine split: a plugin template renders only the technology-specific fragment (`image`,
+  `command`, technology-specific `environment`); the engine owns `ports`, `volumes`, secret
+  placeholders, `deploy.resources`, and `depends_on`, silently overwriting anything a template sets
+  under those keys. The model is the source of truth for structural facts.
+- `GenerationReport` (artifacts + problems) and `GenerationProblem`, mirroring `ValidationReport`
+  in shape. One bad template is a problem, not an exception; dangling `depends_on` entries pointing
+  at skipped components are dropped.
+- The postgres reference template (`plugins/postgres/templates/docker-compose.yml.j2`), declaring
+  `templates.docker-compose` in its manifest.
+- `dps generate [FILE] -o DIR` with a hard validation gate (errors block generation, no bypass).
+  Output is wholesale overwrite; the directory is created if absent.
 
 **Recommendation engine** (`dps-recommendation`)
 
@@ -181,10 +231,10 @@ Found by review before release, so no released version carries them:
 
 ### Notes
 
-592 tests, coverage enforced per package (90% floor, comfortably exceeded). Five distributions in
-one uv workspace (`dps-core`, `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-cli`),
-all under the `dps` PEP 420 namespace. The test tree is now a package, so shared builders are
-imported and type-checked like any other module.
+646 tests, coverage enforced per package (90% floor, comfortably exceeded). Six distributions in
+one uv workspace (`dps-core`, `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`,
+`dps-generation`, `dps-cli`), all under the `dps` PEP 420 namespace. The test tree is now a
+package, so shared builders are imported and type-checked like any other module.
 
 ## [0.2.0] - 2026-08-02
 

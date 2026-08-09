@@ -10,8 +10,8 @@ falls here before building something that depends on a milestone that has not ha
 | **M2** | Plugin SDK | ✅ Done (unreleased) | Plugin discovery, manifest, registry, settings schemas, CLI |
 | **M3** | Validation | ✅ Done (unreleased) | Compatibility rules that explain *why* an architecture is invalid |
 | **M4** | Recommendation | ✅ Done (unreleased) | Deterministic rule engine, `dps recommend`, AI-advisor port for M10 |
-| **M5** | Artifact Generator | ▶ Next | Jinja2 templates: Compose, Helm, Terraform, dbt, DAGs, docs, diagrams |
-| **M6** | Backend | Planned | FastAPI service, PostgreSQL persistence, project versioning |
+| **M5** | Artifact Generator | ✅ Done (unreleased) | Docker Compose via Jinja2 templates; the TemplateProvider port |
+| **M6** | Backend | ▶ In progress | Persistence and versioning done; the FastAPI HTTP server is next |
 | **M7** | Wizard | Planned | Guided UI for beginners |
 | **M8** | Canvas | Planned | React Flow canvas for experienced users |
 | **M9** | Deployment | Planned | Incremental, Docker-first deployment |
@@ -140,12 +140,82 @@ Scope delivered:
 [docs/recommendation/](docs/recommendation/overview.md) and
 [ADR-0010](docs/architecture/ADR/ADR-0010-recommendation-representation.md).
 
-## Next: M5 - Artifact Generator
+### M5 - Artifact Generator (unreleased)
 
-Jinja2 templates turning a validated `Project` into real deployment artifacts: Docker Compose,
-Helm, Terraform, dbt projects, DAGs, docs and diagrams. Depends on M4 only in that a sane default
-is to generate from a project with no outstanding errors - recommendation is not a hard dependency,
-since a user can fix things by hand.
+Jinja2 templates turning a validated `Project` into real deployment artifacts. M5 renders exactly
+one target: Docker Compose. The charter and the original ROADMAP named Helm, Terraform, dbt
+profiles, DAGs, and diagrams as generation targets; shipping all of them in one milestone is the
+same mistake as shipping all five data domains at once. Docker Compose is the only target that is
+independently runnable and locally testable; everything else depends on infrastructure or targets
+that do not exist yet.
+
+The generator is its own package, `dps-generation`, depending on `dps-core` only. It reaches the
+plugin world through the `TemplateProvider` port (the fourth port the `Registry` implements
+structurally). A plugin template renders only the technology-specific fragment (`image`, `command`,
+technology-specific `environment`); the engine owns and merges the structural fields (`ports`,
+`volumes`, secret placeholders, `deploy.resources`, `depends_on`), silently overwriting anything a
+template sets under those keys. The model is the source of truth for structural facts.
+
+Output is wholesale overwrite into `-o DIR`. Generation is gated on validation: `dps generate`
+refuses to run if the `Validator` reports errors.
+
+Scope delivered:
+
+- The `TemplateProvider` port in `dps.core.ports.templates`, implemented by the `Registry`
+- `dps-generation`: rendering (Jinja2), structural-field merging, the `Generator` engine, and the
+  `GenerationReport` / `GenerationProblem` result types
+- The postgres reference template (`plugins/postgres/templates/docker-compose.yml.j2`)
+- `dps generate [FILE] -o DIR` with a hard validation gate
+- ADR-0011 (artifact generation)
+
+Deferred to later milestones: Helm (M9), Terraform, dbt profiles, DAGs, diagrams; diff-aware output
+and `--force`; per-connection network segmentation.
+
+See [docs/generation/](docs/generation/overview.md) and
+[ADR-0011](docs/architecture/ADR/ADR-0011-artifact-generation.md).
+
+## In progress: M6 - Backend
+
+PostgreSQL persistence and project versioning behind a `ProjectRepository` port, then an HTTP API
+over it. See [ADR-0012](docs/architecture/ADR/ADR-0012-project-persistence.md).
+
+### Increment 1 - persistence and versioning (done, unreleased)
+
+A **document store, not a relational decomposition**: each saved version is the canonical JSON
+document the codec already writes to a file, in one JSONB column. There is no components table and
+no connections table, because a second mapping between the model and a schema is a second
+representation of one fact - which is what ADR-0003 rejects, and what the codec's round-trip
+property test already makes unnecessary.
+
+Storage is **append-only**. Every save inserts a new version; nothing updates one. That is the
+immutable model carried into the database, and it makes rollback an append ("load version N, save
+it") rather than a destructive operation.
+
+Two version numbers, deliberately distinct: the author's `Project.version` string, which they need
+never change, and the repository's monotonic counter, unique per project. Implementing this found a
+gap in ADR-0012's own rollback story - "load version N" is impossible when the address can name
+three versions - so the port carries both `load` and `load_version`.
+
+Scope delivered:
+
+- `ProjectRepository` port in `dps.core.ports.projects`, with `InMemoryProjectRepository` as the
+  default and test double - the core's first **async** port
+- `dps-backend`: async SQLAlchemy 2.0, the two-table schema, and Alembic migrations
+- `dps projects save | list | versions | load | delete`, bridging async to sync with `asyncio.run`
+- One behavioural contract run against **both** implementations; the SQLAlchemy repository runs it
+  in-process against SQLite, so the real query code is covered without a database service
+- CI runs a PostgreSQL service, so the PostgreSQL-only assertions - JSONB storage,
+  `SELECT ... FOR UPDATE` under concurrency, and that the migration matches the ORM - actually run
+
+Deferred: optimistic concurrency and retention, both waiting on a client that needs them; typed
+project diffing, which now has a concrete consumer in version history.
+
+See [docs/backend/](docs/backend/overview.md).
+
+### Increment 2 - the HTTP API (next)
+
+FastAPI over the repository. The persistence layer is already async, so the API is a thin wrapper
+rather than an adaptation layer; the work is in the HTTP shape, not the data access.
 
 ## Deferred, with a reason
 

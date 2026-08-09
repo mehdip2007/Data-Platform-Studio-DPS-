@@ -37,6 +37,26 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.12", "3.13"]
+    # The repository contract runs in-process against SQLite, so the suite passes with no
+    # database at all. This service is what makes the PostgreSQL-only assertions - JSONB
+    # storage, SELECT ... FOR UPDATE under real concurrency, and that the Alembic migration
+    # produces the schema the ORM declares - actually run somewhere instead of always skipping.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: dps
+          POSTGRES_USER: dps
+          POSTGRES_DB: dps_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DPS_DATABASE_URL: postgresql+asyncpg://dps:dps@localhost:5432/dps_test
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5

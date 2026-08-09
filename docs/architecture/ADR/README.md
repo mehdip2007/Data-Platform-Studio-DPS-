@@ -18,6 +18,8 @@ outlives a single release, it needs an ADR.
 | [0008](ADR-0008-validation-engine.md) | The validation engine | Accepted | M3 |
 | [0009](ADR-0009-capability-module-contract.md) | The capability module contract | Accepted | M3 |
 | [0010](ADR-0010-recommendation-representation.md) | Recommendation representation and the deterministic recommender | Accepted | M4 |
+| [0011](ADR-0011-artifact-generation.md) | Artifact generation: Docker Compose scope, the TemplateProvider port, and wholesale-overwrite output | Accepted | M5 |
+| [0012](ADR-0012-project-persistence.md) | Project persistence: document store, append-only versioning, the ProjectRepository port | Accepted | M6 |
 
 ## Writing one
 

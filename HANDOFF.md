@@ -5,10 +5,11 @@ See `AGENT.md` for the durable project constitution; this file is the fast-movin
 
 ## Current progress
 
-Milestones **M1-M4 are complete and merged to `main`** (PRs #1-#3). Five distributions live in one
-uv workspace under the `dps` namespace package: `dps-core`, `dps-plugin-sdk`, `dps-validation`,
-`dps-recommendation`, `dps-cli`. `make check` passes clean: `ruff format --check`, `ruff check`,
-`mypy --strict`, and 592 tests with branch coverage enforced per package.
+Milestones **M1-M4 are complete and merged to `main`** (PRs #1-#3). **M5 is complete and awaiting
+merge** in PR #4. **M6's first increment - persistence and versioning - is complete** on the
+`m6-backend` branch. Seven distributions live in one uv workspace under the `dps` namespace
+package: `dps-core`, `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-generation`,
+`dps-backend`, `dps-cli`.
 
 - **M1 - Core**: the immutable Canonical Project Model, its YAML/JSON codec, JSON Schema, and
   migrations. `core/` never imports outward (ADR-0001); technologies are opaque plugin ids the
@@ -16,60 +17,81 @@ uv workspace under the `dps` namespace package: `dps-core`, `dps-plugin-sdk`, `d
 - **M2 - Plugin SDK**: plugin manifests (`plugin.yaml`), discovery across `--plugin-path`,
   `./plugins/`, `~/.dps/plugins/`, `$DPS_PLUGIN_PATH`, and entry points; the `Registry`; the
   `postgres` reference plugin; `dps plugins list` / `show`.
-  See `docs/plugin-sdk/overview.md`.
 - **M3 - Validation**: the rule engine, `dps validate`, and the dbt plugin. Every issue explains
-  what is wrong and why it matters. Cycles, host-port conflicts and unknown technologies are
-  errors; an incomplete architecture is a warning. See `docs/validation/overview.md`,
-  ADR-0008, ADR-0009.
+  what is wrong and why it matters. See ADR-0008, ADR-0009.
 - **M4 - Recommendation**: the deterministic `Suggestion` / `RecommendationRule` engine,
   `dps recommend [--accept ID]`, and the `Advisor` port reserved for the M10 AI copilot. Every
-  suggestion wraps exactly one `Project.with_*` derivation and is verified by actually applying it
-  and re-validating the result before it is offered — a suggestion that introduces a new error is
-  rejected, not silently proposed. See `docs/recommendation/overview.md`, ADR-0010.
+  suggestion is verified by applying it and re-validating before it is offered. See ADR-0010.
+- **M5 - Artifact Generator**: `dps-generation` renders a validated `Project` into Docker Compose
+  via Jinja2 plugin templates, through the `TemplateProvider` port. Plugin templates render only
+  the technology-specific fragment; the engine owns the structural fields. `dps generate`, gated on
+  validation. See ADR-0011.
+- **M6 increment 1 - Persistence**: `dps-backend`, a versioned **document store**. Each version is
+  the canonical JSON document the codec produces, in one JSONB column - no components table, no
+  connections table. Append-only, so rollback is "load version N, save it". `ProjectRepository` in
+  `dps.core.ports.projects` is the core's first **async** port. `dps projects
+  save|list|versions|load|delete`. See ADR-0012 and `docs/backend/overview.md`.
 
 ## Completed subtasks (this session)
 
-- Fixed the M4 recommendation-engine test suite: false-rejection bug caused by tests using the
-  no-op `PermissiveTechnologyCatalog` instead of a scoped `FakeCatalog`, plus assorted mypy-strict
-  fallout (Protocol attribute narrowing, imports moved to module scope).
-- Added `tests/unit/cli/test_recommend.py` (11 tests) to close a coverage gap on `dps.cli`
-  (74% -> 95%).
-- Updated `README.md`, `ROADMAP.md`, `CHANGELOG.md`, `AGENT.md` for M4 completion, with a
-  CLI-verified `dps recommend` example in the README rather than a fabricated one.
-- Opened, and the user merged, PR #3 (`m4-recommendation` -> `main`).
-- Synced local `main` to `origin/main` post-merge.
-- Added `AGENTS.md`, `PRODUCT.md`, `ADR-abstraction.md` to version control at the user's request.
+- Reviewed the merged M5 work and gave PR #4 a real title and body (it had the auto-generated
+  "Worktree m5 artifact generator").
+- Finished the `ProjectRepository` port that was left as an uncommitted draft: moved
+  `ProjectNotFoundError` into `dps.core.errors` with the rest, added `load_version`, and made
+  `load` resolve an ambiguous version string to the newest match.
+- Built `dps-backend` end to end: tables, engine/session/schema, repository, Alembic migration.
+- Wrote one behavioural contract run against both repository implementations, and `dps projects`.
+- Wrote `docs/backend/` and updated README / ROADMAP / CHANGELOG / AGENT / HANDOFF.
 
 ## Next steps
 
-**M5 - Artifact Generator** is next per `ROADMAP.md`: Jinja2 templates turning a validated
-`Project` into real deployment artifacts — Docker Compose, Helm values, Terraform, dbt profiles,
-Airflow DAGs, diagrams and docs. It depends on M4 only loosely: a sane default is to generate from
-a project with no outstanding errors, but recommendation is not a hard gate since a user can fix
-issues by hand.
+**M6 increment 2 - the FastAPI HTTP server.** The repository is already async, so the API is a thin
+wrapper rather than an adaptation layer; the work is in the HTTP shape - status codes, error
+bodies, what `ProjectNotFoundError` looks like as a 404.
 
-M5 has not started. Per `CLAUDE.md`'s documentation-first rule and the ADR requirement for
-architecture changes, it needs a design pass before implementation — at minimum this has to settle:
+Worth settling first: whether the API exposes validate/recommend/generate as endpoints over a
+*stored* project, or only as operations on a submitted one. The first makes the server the place
+work happens; the second keeps it a store. M7's Wizard is the client that decides.
 
-- **New distribution or new module?** Likely a new `dps-generation` (or `dps-artifacts`) workspace
-  package, mirroring the `dps-validation` / `dps-recommendation` shape, plus `templates/` (M5 in
-  the repository layout table) for the actual Jinja2 templates.
-- **Where a generator's output settings/config live** — analogous to how `Component.settings` is
-  opaque to `core/` and owned by the plugin (ADR-0003); each plugin will need to say what it
-  contributes to which artifact kind.
-- **How multiple artifact kinds compose** (e.g. a project that wants both Docker Compose and
-  Terraform) and what the CLI surface looks like (`dps generate`?).
-- Whether this is ADR-worthy on its own or fits inside the existing plugin-manifest shape.
+Optimistic concurrency (compare-and-swap on `version_number`) waits on this increment, because a
+conflict needs a client to report it to.
+
+**Merge order:** PR #4 (M5) should land before the M6 branch, which is stacked on it. Once it does,
+rebase `m6-backend` onto `main` so the M6 diff is M6 only.
+
+## Two decisions made while implementing, worth knowing about
+
+**ADR-0012 was amended, not superseded.** Implementing it found that its own rollback story -
+"revert to version N is load version N and save it as N+1" - is impossible with only
+`load(name, version)`, because the author's version string is explicitly non-unique. The port
+gained `load_version`, and the ADR gained a "Why there are two loads" section. Editing rather than
+superseding was acceptable *only* because ADR-0012 has never been merged or published; a landed
+ADR would need a new one.
+
+**Column types are dialect-portable, and that is a testing decision.** `Uuid`,
+`JSON().with_variant(JSONB(), "postgresql")`, and a client-side timestamp mean the repository
+contract runs in-process against SQLite - the same class, the same SQL - so `dps.backend` reaches
+100% coverage with no database service. PostgreSQL remains the only production target. Do not read
+the portable types as multi-database support.
 
 ## Open bugs
 
-None known. `make check` is clean on `main` as of commit `068c320`.
+None known. `make check` is clean.
+
+**Unverified:** the PostgreSQL integration tests have never actually executed - no Docker daemon
+was available on the machine they were written on. They are statically clean and skip correctly
+without `$DPS_DATABASE_URL`. CI now runs a `postgres:16` service, so the next push is their first
+real run. The likeliest snag is the `_migrated` fixture, which is synchronous on purpose because
+Alembic's `env.py` calls `asyncio.run`.
 
 ## Housekeeping notes
 
-- Untracked-but-intentionally-not-added: `AGENT copy.md` (a stray duplicate, ignored by design —
-  see `AGENTS.md`'s gotchas section), `claude_code_zai_env.sh`, and tool-config directories
-  (`.claude/`, `.serena/`, `.zcode/`, `.github/agents|hooks|skills/`). None of these were requested
-  for version control; leave them untracked unless separately asked.
+- Another session was writing in this worktree concurrently and left a parallel implementation of
+  the same milestone (`models.py`, `database.py`). It was merged rather than discarded: its
+  portable column types and client-side timestamps won, the async-URL guard and the Alembic
+  migration stayed. Worth checking nothing else of that session's work is in flight.
+- Untracked-but-intentionally-not-added: `AGENT copy.md`, `claude_code_zai_env.sh`, and tool-config
+  directories (`.claude/`, `.serena/`, `.zcode/`, `.github/agents|hooks|skills/`). Leave them
+  untracked unless separately asked.
 - Local/remote feature branches `m3-validation` and `m4-recommendation` still exist post-merge and
   have not been deleted (not requested).

@@ -27,6 +27,8 @@ dependencies = [
     "dps-plugin-sdk",
     "dps-validation",
     "dps-recommendation",
+    "dps-generation",
+    "dps-backend",
 ]
 
 [project.scripts]

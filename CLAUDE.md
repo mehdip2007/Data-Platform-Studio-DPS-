@@ -4,9 +4,25 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository state
 
-Milestone **M1 is complete**. `core/` contains a real, tested implementation: the Canonical Project Model, published as the `dps-core` distribution exposing the namespace package `dps.core`. Everything else is still empty — `backend/`, `frontend/`, `plugins/`, `templates/`, `deployments/` — and those milestones have not happened. Do not build against them, and do not tell the user they exist.
+Milestones **M0-M5 are complete**, and **M6's first increment** (persistence and versioning) with them. Seven distributions live in one uv workspace, all exposing the `dps` namespace package:
 
-Most files under `docs/architecture/` are still one- or two-line stubs. The exceptions are `04-project-model.md` and the ADRs, which are real. Treat the remaining stubs as a table of contents for decisions still to be made, and expect to write an ADR (or ask) rather than infer a specification that was never written down.
+| Distribution | Package | What it is |
+|---|---|---|
+| `dps-core` | `dps.core` | The Canonical Project Model, its codec, and the ports |
+| `dps-plugin-sdk` | `dps.plugin_sdk` | Manifests, discovery, the `Registry` |
+| `dps-validation` | `dps.validation` | Rules that explain *why* an architecture is wrong |
+| `dps-recommendation` | `dps.recommendation` | Proposed fixes, verified before they are offered |
+| `dps-generation` | `dps.generation` | Docker Compose, from plugin Jinja2 templates |
+| `dps-backend` | `dps.backend` | The versioned document store for projects |
+| `dps-cli` | `dps.cli` | The `dps` command |
+
+`frontend/`, `templates/` and `deployments/` are still empty, and `backend/` holds nothing — the persistence package is `dps-backend/`, not `backend/`, which is reserved for M6's FastAPI server. Do not build against any of them, and do not tell the user they exist.
+
+**What does not exist yet:** the HTTP API (M6 increment 2), any UI (M7 Wizard, M8 Canvas), deployment (M9), the AI copilot behind M4's `Advisor` port (M10), reverse engineering (M11).
+
+`AGENT.md` is the authority on current state and is updated at the end of every milestone. If this file and `AGENT.md` disagree, `AGENT.md` is right and this one is stale.
+
+Most files under `docs/architecture/` are still one- or two-line stubs. The exceptions are `04-project-model.md`, `05-validation-engine.md`, the ADRs, and the per-module documentation under `docs/<module>/`, which are real. Treat the remaining stubs as a table of contents for decisions still to be made, and expect to write an ADR (or ask) rather than infer a specification that was never written down.
 
 ## Commands
 
@@ -63,11 +79,25 @@ Each is recorded in an ADR. Changing any of them requires a new ADR, not a code 
 ```
 core/src/dps/core/
 ├── errors.py            every error, each explaining *why*
+├── issues.py            Issue and Severity — one vocabulary, shared by every layer
 ├── model/               base, primitives, enums, resources, secrets,
 │                        component, connection, environment, project, graph
 ├── ports/               Protocols the outer layers implement
 └── serialization/       codec (YAML/JSON), schema (JSON Schema), migrations
 ```
+
+There are six ports, all declared by the core and implemented outward. The `Registry` satisfies four of them structurally without the core ever naming it:
+
+| Port | Implemented by | Since |
+|---|---|---|
+| `SettingsSchemaResolver` | `Registry` | M2 |
+| `TechnologyCatalog` | `Registry` | M2 |
+| `ComponentRuleProvider` | `Registry` | M3 |
+| `Advisor` | M10's AI copilot (reserved) | M4 |
+| `TemplateProvider` | `Registry` | M5 |
+| `ProjectRepository` | `dps-backend` | M6 |
+
+`ProjectRepository` is the only **async** port. The others are synchronous queries; that one is why `dps projects` has an `asyncio.run` in the CLI.
 
 Import from `dps.core.model` and `dps.core.serialization` — the module split keeps files reviewable, but the package boundaries are the API.
 
@@ -81,11 +111,18 @@ Files are kept small on purpose (no god modules). A new concept gets a new modul
 - **Every module gets six documents** under `docs/<module>/`: `overview.md`, `architecture.md`, `api.md`, `sequence.md`, `limitations.md`, `future-work.md`. See `docs/project-model/` for the worked example.
 - **ADR required for architecture changes.** New file in `docs/architecture/ADR/` named `ADR-NNNN-slug.md`, following the Status / Context / Decision / Alternatives considered / Consequences / Future considerations shape, and added to the ADR `README.md` index in the same commit. Superseding an ADR means writing a new one, never editing the old.
 - **Errors explain why.** Every error in `dps.core.errors` carries structured attributes and a message that says what went wrong *and* why it is a problem. Match that standard.
+- **Documents before code.** A milestone updates `docs/<module>/`, `ROADMAP.md`, `AGENT.md`, `HANDOFF.md` and `CHANGELOG.md` *before* its implementation, not as a trailing commit. Writing the design in prose while it is still cheap to change is the point; documents written afterwards only describe whatever got built.
 
-`ROADMAP.md` sequences M0 through M11 and records which are done. Check where a request falls before building something that depends on a milestone that has not happened yet. M2 (Plugin SDK) is next, and it has an open ADR-worthy question: how a plugin declares its settings schema.
+`ROADMAP.md` sequences M0 through M11 and records which are done. Check where a request falls before building something that depends on a milestone that has not happened yet. **M6 increment 2 — the FastAPI HTTP server — is next**, over the `ProjectRepository` the first increment delivered.
+
+`HANDOFF.md` is the fast-moving complement to `AGENT.md`: where things stand right now, what was decided mid-implementation, and what is unverified. Read it after `AGENT.md`.
 
 ## Housekeeping
 
 `.gitignore` ignores `/HEAD`, `/config`, `/description`, `/hooks/`, `/info/`, `/logs/`, `/objects/`, and `/refs/` at the repo root. These are Git internals that were once dumped into the working tree; the entries exist to prevent a copy of `.git`'s contents from being committed at the root again. If files with those names appear at the repo root, they are almost certainly that mistake recurring — do not "un-ignore" them, and do not add real project files at those paths.
 
 `docs/reference/project-model.schema.json` and `docs/examples/minimal-lakehouse.yaml` are generated but committed. Both are checked by tests, so edit the model and regenerate rather than editing them by hand.
+
+`ruff format` also formats Python code blocks **inside Markdown**. A docs change with a `python` fence has to be formatted like source, or `make lint` fails.
+
+Tests that need a database (`tests/integration/test_backend_repository.py`) skip unless `$DPS_DATABASE_URL` is set; CI provides a `postgres:16` service. The repository's behavioural contract lives in `tests/contract/project_repository.py` and runs against every implementation — add to it there, not to one implementation's test file.

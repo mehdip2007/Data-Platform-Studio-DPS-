@@ -104,6 +104,30 @@ def plugins_for(root: Path, **categories: str) -> Registry:
     return registry_over(root)
 
 
+def plugins_with_compose_template(root: Path, **categories: str) -> Registry:
+    """A registry with a plugin per technology that declares a docker-compose template.
+
+    Each plugin's template renders a bare ``image: <technology>:latest`` fragment, which the
+    generation engine will merge with the model-derived structural fields. Use this when a test
+    needs the generator to actually produce output.
+    """
+    for technology, category in categories.items():
+        plugin_dir = root / technology
+        tmpl_dir = plugin_dir / "templates"
+        tmpl_dir.mkdir(parents=True, exist_ok=True)
+        (plugin_dir / "plugin.yaml").write_text(
+            f"name: {technology}\n"
+            f"version: '1'\n"
+            f"manifest_version: 1\n"
+            f"category: {category}\n"
+            f"templates:\n"
+            f"  docker-compose: templates/compose.yml.j2\n",
+            encoding="utf-8",
+        )
+        (tmpl_dir / "compose.yml.j2").write_text(f"image: {technology}:latest\n", encoding="utf-8")
+    return registry_over(root)
+
+
 class TestExitCodes:
     def test_a_clean_project_exits_zero(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]

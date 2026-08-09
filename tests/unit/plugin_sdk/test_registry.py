@@ -17,6 +17,7 @@ from dps.core.ports.technology_catalog import (
     DeploymentProfile,
     TechnologyCatalog,
 )
+from dps.core.ports.templates import TemplateProvider
 from dps.plugin_sdk.errors import DuplicatePluginError, StrictModeError
 from dps.plugin_sdk.manifest import Manifest, load_manifest
 from dps.plugin_sdk.registry import Registry
@@ -77,6 +78,10 @@ class TestRegistryIsBothPorts:
     def test_satisfies_technology_catalog(self) -> None:
         registry: TechnologyCatalog = Registry(sources=[])
         assert isinstance(registry, TechnologyCatalog)
+
+    def test_satisfies_template_provider(self) -> None:
+        registry: TemplateProvider = Registry(sources=[])
+        assert isinstance(registry, TemplateProvider)
 
 
 class TestConflictResolution:
@@ -619,3 +624,47 @@ class TestComponentRuleProviderPort:
         )
         registry.reload()
         assert registry.issues_for(project.component("db"), context_for(project)) == ()
+
+
+class TestTemplateProviderPort:
+    def test_a_declared_template_is_read(self, tmp_path: Path) -> None:
+        plugin = _write_plugin(
+            tmp_path,
+            "pg",
+            "name: pg\nversion: '1'\nmanifest_version: 1\ncategory: storage\n"
+            "templates:\n  docker-compose: templates/compose.yml.j2\n",
+        )
+        (plugin / "templates").mkdir()
+        (plugin / "templates" / "compose.yml.j2").write_text(
+            "image: postgres:16\n", encoding="utf-8"
+        )
+        registry = Registry(sources=[FilesystemSource([tmp_path], use_defaults=False)])
+        assert registry.template_for("pg", "docker-compose") == "image: postgres:16\n"
+
+    def test_an_undeclared_target_returns_none(self, tmp_path: Path) -> None:
+        _write_plugin(
+            tmp_path, "pg", "name: pg\nversion: '1'\nmanifest_version: 1\ncategory: storage\n"
+        )
+        registry = Registry(sources=[FilesystemSource([tmp_path], use_defaults=False)])
+        assert registry.template_for("pg", "docker-compose") is None
+
+    def test_an_unknown_technology_returns_none(self) -> None:
+        assert Registry(sources=[]).template_for("nope", "docker-compose") is None
+
+    def test_a_declared_but_missing_template_file_returns_none(self, tmp_path: Path) -> None:
+        _write_plugin(
+            tmp_path,
+            "pg",
+            "name: pg\nversion: '1'\nmanifest_version: 1\ncategory: storage\n"
+            "templates:\n  docker-compose: templates/absent.yml.j2\n",
+        )
+        registry = Registry(sources=[FilesystemSource([tmp_path], use_defaults=False)])
+        assert registry.template_for("pg", "docker-compose") is None
+
+    def test_the_real_postgres_plugin_declares_a_docker_compose_template(self) -> None:
+        repo_root = Path(__file__).resolve().parents[3]
+        plugins_dir = repo_root / "plugins"
+        registry = Registry(sources=[FilesystemSource([plugins_dir], use_defaults=False)])
+        source = registry.template_for("postgres", "docker-compose")
+        assert source is not None
+        assert "image: postgres" in source

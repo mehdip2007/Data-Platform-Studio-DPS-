@@ -5,26 +5,30 @@ description = "Data Platform Studio - development workspace root"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
-dependencies = ["dps-core", "dps-plugin-sdk", "dps-validation", "dps-recommendation", "dps-cli"]
+dependencies = ["dps-core", "dps-plugin-sdk", "dps-validation", "dps-recommendation", "dps-generation", "dps-backend", "dps-cli"]
 
 [tool.uv]
 package = false
 
 [tool.uv.workspace]
-members = ["core", "dps-plugin-sdk", "dps-validation", "dps-recommendation", "dps-cli"]
+members = ["core", "dps-plugin-sdk", "dps-validation", "dps-recommendation", "dps-generation", "dps-backend", "dps-cli"]
 
 [tool.uv.sources]
 dps-core = { workspace = true }
 dps-plugin-sdk = { workspace = true }
 dps-validation = { workspace = true }
 dps-recommendation = { workspace = true }
+dps-generation = { workspace = true }
+dps-backend = { workspace = true }
 dps-cli = { workspace = true }
 
 [dependency-groups]
 dev = [
+    "aiosqlite>=0.20",
     "hypothesis>=6.112",
     "mypy>=1.13",
     "pytest>=8.3",
+    "pytest-asyncio>=0.24",
     "pytest-cov>=6.0",
     "ruff>=0.8",
     "types-jsonschema>=4.23",
@@ -42,6 +46,8 @@ src = [
     "dps-plugin-sdk/src",
     "dps-validation/src",
     "dps-recommendation/src",
+    "dps-generation/src",
+    "dps-backend/src",
     "dps-cli/src",
     "tests",
 ]
@@ -97,12 +103,17 @@ python_version = "3.12"
 strict = true
 namespace_packages = true
 explicit_package_bases = true
-mypy_path = ".:core/src:dps-plugin-sdk/src:dps-validation/src:dps-recommendation/src:dps-cli/src"
+mypy_path = ".:core/src:dps-plugin-sdk/src:dps-validation/src:dps-recommendation/src:dps-generation/src:dps-backend/src:dps-cli/src"
 files = [
     "core/src/dps",
     "dps-plugin-sdk/src/dps",
     "dps-validation/src/dps",
     "dps-recommendation/src/dps",
+    "dps-generation/src/dps",
+    "dps-backend/src/dps",
+    # Alembic's env.py imports the package. Type-checked so a rename in the package cannot leave
+    # a stale import here that only fails when a migration actually runs.
+    "dps-backend/migrations",
     "dps-cli/src/dps",
     "tests",
     "scripts",
@@ -130,9 +141,13 @@ addopts = [
 markers = [
     "integration: exercises more than one module together",
 ]
+# Strict rather than auto: an async test says so with @pytest.mark.asyncio. The persistence port
+# is the only async surface in the codebase (ADR-0012), and an implicit mode would quietly change
+# how every future sync test is collected.
+asyncio_mode = "strict"
 
 [tool.coverage.run]
-source = ["dps.core", "dps.plugin_sdk", "dps.validation", "dps.recommendation", "dps.cli"]
+source = ["dps.core", "dps.plugin_sdk", "dps.validation", "dps.recommendation", "dps.generation", "dps.backend", "dps.cli"]
 branch = true
 
 [tool.coverage.report]
