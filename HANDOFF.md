@@ -5,11 +5,13 @@ See `AGENT.md` for the durable project constitution; this file is the fast-movin
 
 ## Current progress
 
-Milestones **M1-M4 are complete and merged to `main`** (PRs #1-#3). **M5 is complete and awaiting
-merge** in PR #4. **M6's first increment - persistence and versioning - is complete** on the
-`m6-backend` branch. Seven distributions live in one uv workspace under the `dps` namespace
-package: `dps-core`, `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-generation`,
-`dps-backend`, `dps-cli`.
+Milestones **M1-M5 are complete and merged to `main`** (PRs #1-#4), as is **M6's first increment -
+persistence and versioning** (PR #5). **M6's second increment - the HTTP API - is in progress**:
+designed in ADR-0013 and documented in `docs/api/`, with the code still to come.
+
+Seven distributions live in one uv workspace under the `dps` namespace package: `dps-core`,
+`dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-generation`, `dps-backend`,
+`dps-cli`. `dps-api` will be the eighth.
 
 - **M1 - Core**: the immutable Canonical Project Model, its YAML/JSON codec, JSON Schema, and
   migrations. `core/` never imports outward (ADR-0001); technologies are opaque plugin ids the
@@ -32,7 +34,7 @@ package: `dps-core`, `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `
   `dps.core.ports.projects` is the core's first **async** port. `dps projects
   save|list|versions|load|delete`. See ADR-0012 and `docs/backend/overview.md`.
 
-## Completed subtasks (this session)
+## Completed subtasks (previous session)
 
 - Reviewed the merged M5 work and gave PR #4 a real title and body (it had the auto-generated
   "Worktree m5 artifact generator").
@@ -43,21 +45,44 @@ package: `dps-core`, `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `
 - Wrote one behavioural contract run against both repository implementations, and `dps projects`.
 - Wrote `docs/backend/` and updated README / ROADMAP / CHANGELOG / AGENT / HANDOFF.
 
+## Completed subtasks (this session)
+
+- PRs #4 (M5) and #5 (M6 increment 1) both merged. **No rebase was needed:** #5 was merged into the
+  M5 branch *before* #4 was merged into `main`, so #4 carried both milestones across in one go.
+  `git log origin/main..m6-backend` is empty. The stacked branches can be deleted whenever.
+- Ignored agent tool scratch directories. `ruff format --check` covers Python inside Markdown, so
+  an untracked plan file with a code fence in it failed `make check` on the laptop while CI - which
+  checks out clean - stayed green. A gate that fails on only one machine is worse than no gate.
+- Settled the open API-shape question and wrote **ADR-0013**, `docs/api/` (the mandated six), and
+  these living documents - all before any `dps-api` code, per the standing convention.
+
 ## Next steps
 
-**M6 increment 2 - the FastAPI HTTP server.** The repository is already async, so the API is a thin
-wrapper rather than an adaptation layer; the work is in the HTTP shape - status codes, error
-bodies, what `ProjectNotFoundError` looks like as a 404.
+**M6 increment 2 - the FastAPI HTTP server**, as `dps-api`. The design is settled and written down;
+what remains is the code and its tests.
 
-Worth settling first: whether the API exposes validate/recommend/generate as endpoints over a
-*stored* project, or only as operations on a submitted one. The first makes the server the place
-work happens; the second keeps it a store. M7's Wizard is the client that decides.
+The shape (ADR-0013): validate/recommend/generate take a project **in the body** and store nothing;
+`/v1/projects/...` is a separate surface that does not validate. The wire format is the canonical
+document, not an API type. Handlers catch nothing - a `DpsError` propagates to an app-level
+exception handler that forwards the message the core already wrote.
 
-Optimistic concurrency (compare-and-swap on `version_number`) waits on this increment, because a
-conflict needs a client to report it to.
+Build order that keeps `make check` green throughout:
 
-**Merge order:** PR #4 (M5) should land before the M6 branch, which is stacked on it. Once it does,
-rebase `m6-backend` onto `main` so the M6 diff is M6 only.
+1. `dps-api` package skeleton and workspace wiring (`pyproject.toml` members / sources / mypy path
+   and files / ruff src / coverage source), plus the `Makefile` per-package coverage loop
+2. Response models and the exception handlers - the error body is what every route depends on
+3. `routes/operations.py`, then `routes/projects.py`
+4. `create_app`, then `dps serve`
+5. `docs/reference/openapi.json` generated and committed, with its drift check wired into
+   `make schema` / `make check`
+
+Explicitly **out of scope**, chosen deliberately: optimistic concurrency, a health endpoint, and
+authentication. The last of those means **this server must not face a network you do not control**;
+`dps serve` binds loopback by default because of it.
+
+Optimistic concurrency is now the oldest outstanding item - it was deferred from increment 1 for
+wanting a client to report conflicts to, and that reason expires the moment this increment lands.
+It is the first thing to pick up afterwards.
 
 ## Two decisions made while implementing, worth knowing about
 

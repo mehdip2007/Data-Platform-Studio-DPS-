@@ -11,7 +11,7 @@ falls here before building something that depends on a milestone that has not ha
 | **M3** | Validation | ✅ Done (unreleased) | Compatibility rules that explain *why* an architecture is invalid |
 | **M4** | Recommendation | ✅ Done (unreleased) | Deterministic rule engine, `dps recommend`, AI-advisor port for M10 |
 | **M5** | Artifact Generator | ✅ Done (unreleased) | Docker Compose via Jinja2 templates; the TemplateProvider port |
-| **M6** | Backend | ▶ In progress | Persistence and versioning done; the FastAPI HTTP server is next |
+| **M6** | Backend | ▶ In progress | Persistence and versioning done; the FastAPI HTTP server in progress |
 | **M7** | Wizard | Planned | Guided UI for beginners |
 | **M8** | Canvas | Planned | React Flow canvas for experienced users |
 | **M9** | Deployment | Planned | Incremental, Docker-first deployment |
@@ -212,10 +212,46 @@ project diffing, which now has a concrete consumer in version history.
 
 See [docs/backend/](docs/backend/overview.md).
 
-### Increment 2 - the HTTP API (next)
+### Increment 2 - the HTTP API (in progress)
 
-FastAPI over the repository. The persistence layer is already async, so the API is a thin wrapper
-rather than an adaptation layer; the work is in the HTTP shape, not the data access.
+FastAPI over the repository, shipping as an eighth distribution, `dps-api`. The persistence layer
+is already async, so there is no bridge and no thread pool on that path - which is why the port was
+made async in the previous increment, before there was an HTTP server to justify it. The work is in
+the HTTP shape, not the data access.
+
+The open question from increment 1 - whether validate/recommend/generate address a *stored* project
+or a *submitted* one - is settled in favour of **submitted**, and recorded in
+[ADR-0013](docs/architecture/ADR/ADR-0013-http-api.md):
+
+```
+POST /v1/validate | /v1/recommend | /v1/generate    a project in the body, nothing stored
+      /v1/projects/...                              save, list, load, delete
+```
+
+Two surfaces that do not know about each other. A user halfway through the Wizard has a draft that
+exists nowhere but their browser, and the draft is exactly what they want checked; an API that
+could only answer questions about stored projects would force a save before a question, which
+either fills an append-only history with keystrokes or invents a scratch store to avoid it.
+
+The wire format is the canonical document - the same JSON the codec writes, described by the same
+published schema. There is no API-specific project type, because a second definition of a project
+is a second thing to keep in sync and the round-trip guarantee (ADR-0004) would stop at the HTTP
+boundary.
+
+Scope:
+
+- `dps-api`: the app factory, the two route surfaces, and the error handlers that turn a `DpsError`
+  into a response body carrying the message the core already wrote
+- `dps serve`, binding loopback by default because nothing is authenticated
+- `docs/reference/openapi.json`, generated and committed, with a drift check in `make check` - the
+  arrangement `project-model.schema.json` has had since M1
+- Endpoint tests against `InMemoryProjectRepository`, needing neither a database nor installed
+  plugins
+
+Deferred, deliberately: optimistic concurrency, a health endpoint, and authentication. The first
+two are scoped to their consumers (a client that can show a conflict; M9's deployment probes). The
+third needs a user model, which DPS does not have anywhere - adding auth means inventing one, and
+that is an ADR of its own.
 
 ## Deferred, with a reason
 
