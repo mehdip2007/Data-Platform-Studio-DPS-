@@ -11,6 +11,14 @@ venv/
 .vscode/
 .idea/
 
+# Agent tool scratch. Not just tidiness: ruff formats Python inside Markdown and
+# respects .gitignore, so a stray plan file with a fenced code block in it fails
+# `make check` on a developer's machine and passes in CI, which checks out clean.
+.zcode/
+.serena/
+.claude/worktrees/
+docs/superpowers/plans/
+
 # Build outputs
 dist/
 build/
