@@ -26,6 +26,7 @@ __all__ = [
     "DuplicateNameError",
     "ProjectDecodeError",
     "ProjectModelError",
+    "ProjectNotFoundError",
     "SelfConnectionError",
     "SerializationError",
     "UnknownComponentReferenceError",
@@ -142,6 +143,43 @@ class ComponentNotFoundError(DpsError, LookupError):
         super().__init__(
             f"No component with id {component_id!r} in this project. Known component ids: {known}."
         )
+
+    def __str__(self) -> str:
+        # LookupError.__str__ would render the message with surrounding quotes.
+        return str(self.args[0])
+
+
+class ProjectNotFoundError(DpsError, LookupError):
+    """A project, or a requested version of one, is not in the repository."""
+
+    def __init__(
+        self,
+        name: str,
+        version: str | None = None,
+        version_number: int | None = None,
+    ) -> None:
+        self.name = name
+        self.version = version
+        self.version_number = version_number
+        if version_number is not None:
+            what = f"version number {version_number} of project {name!r}"
+            why = (
+                "Version numbers are assigned by the repository and are contiguous from 1; "
+                "list_versions reports the ones that exist."
+            )
+        elif version is not None:
+            what = f"version {version!r} of project {name!r}"
+            why = (
+                "The version string is the author's own (Project.version), not the repository's "
+                "counter, so it exists only if some save carried it."
+            )
+        else:
+            what = f"project {name!r}"
+            why = (
+                "Projects are addressed by their slug name, which is assigned on the first save "
+                "and never changes; list_projects reports the ones that exist."
+            )
+        super().__init__(f"No {what} in this repository. {why}")
 
     def __str__(self) -> str:
         # LookupError.__str__ would render the message with surrounding quotes.

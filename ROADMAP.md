@@ -11,7 +11,7 @@ falls here before building something that depends on a milestone that has not ha
 | **M3** | Validation | ✅ Done (unreleased) | Compatibility rules that explain *why* an architecture is invalid |
 | **M4** | Recommendation | ✅ Done (unreleased) | Deterministic rule engine, `dps recommend`, AI-advisor port for M10 |
 | **M5** | Artifact Generator | ✅ Done (unreleased) | Docker Compose via Jinja2 templates; the TemplateProvider port |
-| **M6** | Backend | ▶ Next | FastAPI service, PostgreSQL persistence, project versioning |
+| **M6** | Backend | ▶ In progress | Persistence and versioning done; the FastAPI HTTP server is next |
 | **M7** | Wizard | Planned | Guided UI for beginners |
 | **M8** | Canvas | Planned | React Flow canvas for experienced users |
 | **M9** | Deployment | Planned | Incremental, Docker-first deployment |
@@ -174,10 +174,48 @@ and `--force`; per-connection network segmentation.
 See [docs/generation/](docs/generation/overview.md) and
 [ADR-0011](docs/architecture/ADR/ADR-0011-artifact-generation.md).
 
-## Next: M6 - Backend
+## In progress: M6 - Backend
 
-FastAPI service, PostgreSQL persistence, project versioning. M6 has not started and needs a design
-pass before implementation.
+PostgreSQL persistence and project versioning behind a `ProjectRepository` port, then an HTTP API
+over it. See [ADR-0012](docs/architecture/ADR/ADR-0012-project-persistence.md).
+
+### Increment 1 - persistence and versioning (done, unreleased)
+
+A **document store, not a relational decomposition**: each saved version is the canonical JSON
+document the codec already writes to a file, in one JSONB column. There is no components table and
+no connections table, because a second mapping between the model and a schema is a second
+representation of one fact - which is what ADR-0003 rejects, and what the codec's round-trip
+property test already makes unnecessary.
+
+Storage is **append-only**. Every save inserts a new version; nothing updates one. That is the
+immutable model carried into the database, and it makes rollback an append ("load version N, save
+it") rather than a destructive operation.
+
+Two version numbers, deliberately distinct: the author's `Project.version` string, which they need
+never change, and the repository's monotonic counter, unique per project. Implementing this found a
+gap in ADR-0012's own rollback story - "load version N" is impossible when the address can name
+three versions - so the port carries both `load` and `load_version`.
+
+Scope delivered:
+
+- `ProjectRepository` port in `dps.core.ports.projects`, with `InMemoryProjectRepository` as the
+  default and test double - the core's first **async** port
+- `dps-backend`: async SQLAlchemy 2.0, the two-table schema, and Alembic migrations
+- `dps projects save | list | versions | load | delete`, bridging async to sync with `asyncio.run`
+- One behavioural contract run against **both** implementations; the SQLAlchemy repository runs it
+  in-process against SQLite, so the real query code is covered without a database service
+- CI runs a PostgreSQL service, so the PostgreSQL-only assertions - JSONB storage,
+  `SELECT ... FOR UPDATE` under concurrency, and that the migration matches the ORM - actually run
+
+Deferred: optimistic concurrency and retention, both waiting on a client that needs them; typed
+project diffing, which now has a concrete consumer in version history.
+
+See [docs/backend/](docs/backend/overview.md).
+
+### Increment 2 - the HTTP API (next)
+
+FastAPI over the repository. The persistence layer is already async, so the API is a thin wrapper
+rather than an adaptation layer; the work is in the HTTP shape, not the data access.
 
 ## Deferred, with a reason
 

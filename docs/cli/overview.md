@@ -10,14 +10,32 @@ here, and none should.
 dps plugins list          # discovered plugins, their source, and any shadowing
 dps plugins show NAME     # one plugin's manifest
 dps plugins lint          # problems: load failures and non-fatal warnings
+
+dps validate [FILE]       # what is wrong with a project, and why
+dps recommend [FILE]      # fixes for what validation found; --accept ID applies one
+dps generate [FILE] -o D  # render a validated project into Docker Compose
+
+dps projects save [FILE]  # store a project as a new version
+dps projects list         # every project in the store
+dps projects versions N   # every version of one project, newest first
+dps projects load NAME    # write a stored project out as YAML
+dps projects delete NAME  # remove a project and all its versions (needs --yes)
 ```
 
-Common flags on every subcommand:
+Every command that reads a project file defaults to `dps.project.yaml`.
+
+Common flags on the plugin-aware subcommands - everything except `dps projects`, which touches no
+plugins:
 
 | Flag | Effect |
 |---|---|
 | `--plugin-path DIR` | Search `DIR` ahead of the defaults. Repeatable. |
 | `--strict-plugins` | Fail on load failures and on name conflicts between sources. For CI. |
+
+`dps projects` takes `--database-url` instead, or reads `$DPS_DATABASE_URL`. It is also the one
+group that touches an async API: the bridge is a single `asyncio.run` at the CLI boundary
+([ADR-0012](../architecture/ADR/ADR-0012-project-persistence.md)), which is why the CLI's own tests
+for it are synchronous.
 
 ## Try it
 

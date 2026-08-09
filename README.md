@@ -11,7 +11,8 @@ Everything is derived from one Canonical Project Model. Nothing bypasses it.
 
 > **Status: early.** Milestones M1-M5 are complete: the Canonical Project Model and its file
 > format, the Plugin SDK with the `dps` command, the validation engine, the deterministic
-> recommendation engine, and the Docker Compose artifact generator. There is no UI and no API yet.
+> recommendation engine, and the Docker Compose artifact generator. M6 has landed its first
+> increment - PostgreSQL persistence and project versioning. There is no UI and no HTTP API yet.
 > See [ROADMAP.md](ROADMAP.md).
 
 ## Quickstart
@@ -127,6 +128,31 @@ the others are reported as problems and skipped. The output directory is overwri
 generation is gated on validation (errors block it, warnings do not). See
 [docs/generation/](docs/generation/overview.md).
 
+### Persistence
+
+A project file is enough for one person. A store is what a server needs, and what keeps history.
+
+```bash
+export DPS_DATABASE_URL=postgresql+asyncpg://localhost/dps
+uv run alembic -c dps-backend/alembic.ini upgrade head
+uv run dps projects save docs/examples/minimal-lakehouse.yaml
+```
+
+```
+saved 'minimal-lakehouse' as version 1 (1.0.0)
+```
+
+Every save appends a version; nothing is overwritten and nothing is updated. Reverting is
+therefore an append too - load an old version and save it:
+
+```bash
+uv run dps projects load analytics --version-number 1 -o rollback.yaml
+uv run dps projects save rollback.yaml
+```
+
+Each version is stored as the same canonical document the codec writes to a file, in one JSONB
+column - not decomposed into tables. See [docs/backend/](docs/backend/overview.md).
+
 ## Development
 
 ```bash
@@ -172,9 +198,10 @@ dps-plugin-sdk/     dps-plugin-sdk: plugin manifest, discovery, and registry
 dps-validation/     dps-validation: the rules that explain why an architecture is wrong
 dps-recommendation/ dps-recommendation: proposed fixes for what validation finds wrong
 dps-generation/     dps-generation: renders a validated project into Docker Compose
+dps-backend/        dps-backend: the versioned document store for projects
 dps-cli/            dps-cli: the `dps` command
 plugins/            one isolated plugin per supported technology (each with its own templates/)
-backend/            FastAPI service                                        (M6)
+backend/            FastAPI service                                        (M6, increment 2)
 frontend/           Next.js Wizard and Canvas                              (M7, M8)
 deployments/        deployment assets                                      (M9)
 tests/              unit, property and integration suites
@@ -200,6 +227,7 @@ layer implements it.
 | [Validation](docs/validation/overview.md) | The rules, and how to add one |
 | [Recommendation](docs/recommendation/overview.md) | How suggestions are proposed and verified |
 | [Generation](docs/generation/overview.md) | How a validated project becomes Docker Compose |
+| [Backend](docs/backend/overview.md) | Persistence and project versioning |
 | [CLI](docs/cli/overview.md) | The `dps` command |
 
 ## License
