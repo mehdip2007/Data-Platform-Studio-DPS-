@@ -1,0 +1,232 @@
+/**
+ * Typed API client for the DPS HTTP API.
+ *
+ * Every endpoint is typed against the GENERATED OpenAPI types in `openapi.d.ts`.
+ * Only `/v1/validate` is exercised in increment 1; the rest are typed and ready
+ * for the increments that follow (recommend, generate, persistence).
+ *
+ * The client talks same-origin (`/v1`), which the Vite dev proxy routes to
+ * `dps serve` on `127.0.0.1:8000`. No CORS, no baseURL — see ADR-0014.
+ */
+
+import type { components } from "./openapi";
+
+// --- Response types (from the generated OpenAPI schema) -----------------------
+
+type ValidateResponse = components["schemas"]["ValidateResponse"];
+type RecommendResponse = components["schemas"]["RecommendResponse"];
+type GenerateResponse = components["schemas"]["GenerateResponse"];
+type SavedVersion = components["schemas"]["SavedVersion"];
+type ProjectSummary = components["schemas"]["ProjectSummary"];
+type ProjectsResponse = components["schemas"]["ProjectsResponse"];
+type VersionEntry = components["schemas"]["VersionEntry"];
+type VersionsResponse = components["schemas"]["VersionsResponse"];
+
+export type {
+  ValidateResponse,
+  RecommendResponse,
+  GenerateResponse,
+  SavedVersion,
+  ProjectSummary,
+  ProjectsResponse,
+  VersionEntry,
+  VersionsResponse,
+};
+
+// --- Severity as a proper union (the API sends it as a string) ----------------
+
+export type Severity = "error" | "warning" | "info";
+
+/** An issue typed with a proper Severity union instead of a bare string. */
+export interface Issue {
+  rule: string;
+  severity: Severity;
+  message: string;
+  remedy: string;
+  components: string[];
+  path: string;
+}
+
+export type ValidateResult = Omit<ValidateResponse, "issues"> & {
+  issues: Issue[];
+};
+
+// --- Errors -------------------------------------------------------------------
+
+/** The standard error body the API returns for every non-2xx (ADR-0013). */
+export interface ErrorBody {
+  error: string;
+  message: string;
+  detail?: unknown;
+}
+
+/**
+ * An error from the API. Carries the `error` code string so callers can branch
+ * on it (e.g. `validation_failed` vs `nothing_generated` — same status, different
+ * fix).
+ */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly detail: unknown;
+
+  constructor(status: number, body: ErrorBody) {
+    super(body.message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = body.error;
+    this.detail = body.detail;
+  }
+}
+
+/** A network failure — the server could not be reached at all. */
+export class NetworkError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NetworkError";
+  }
+}
+
+// --- Fetch wrapper ------------------------------------------------------------
+
+async function postJSON<T>(
+  path: string,
+  body: unknown,
+  expectStatus: number = 200,
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new NetworkError(
+      "Could not reach the DPS API. Is `dps serve` running on http://127.0.0.1:8000?",
+    );
+  }
+
+  return handleResponse<T>(response, expectStatus);
+}
+
+async function getJSON<T>(path: string): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path);
+  } catch {
+    throw new NetworkError(
+      "Could not reach the DPS API. Is `dps serve` running on http://127.0.0.1:8000?",
+    );
+  }
+
+  return handleResponse<T>(response, 200);
+}
+
+async function delete_(path: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(path, { method: "DELETE" });
+  } catch {
+    throw new NetworkError(
+      "Could not reach the DPS API. Is `dps serve` running on http://127.0.0.1:8000?",
+    );
+  }
+
+  if (response.status === 204) return;
+  await handleResponse<never>(response, 204);
+}
+
+async function handleResponse<T>(response: Response, expectStatus: number): Promise<T> {
+  if (response.status === expectStatus) {
+    return (await response.json()) as T;
+  }
+
+  // Every non-2xx has the standard error body.
+  let body: ErrorBody;
+  try {
+    body = (await response.json()) as ErrorBody;
+  } catch {
+    throw new ApiError(response.status, {
+      error: "unknown",
+      message: `Unexpected ${response.status} response with no JSON body`,
+    });
+  }
+  throw new ApiError(response.status, body);
+}
+
+// --- Coercion: the API sends severity as a string; we want a union ------------
+
+function coerceSeverity(raw: string): Severity {
+  if (raw === "error" || raw === "warning" || raw === "info") return raw;
+  // Unknown severities degrade to "info" rather than crashing — the API may
+  // add a new level, and the UI should still render the issue.
+  return "info";
+}
+
+function coerceIssues(response: ValidateResponse): ValidateResult {
+  return {
+    ...response,
+    issues: response.issues.map((i) => ({
+      ...i,
+      severity: coerceSeverity(i.severity),
+    })),
+  };
+}
+
+// --- The seven endpoints ------------------------------------------------------
+
+export const api = {
+  /** POST /v1/validate — validate a draft project. Stores nothing. */
+  async validate(project: unknown): Promise<ValidateResult> {
+    const raw = await postJSON<ValidateResponse>("/v1/validate", { project });
+    return coerceIssues(raw);
+  },
+
+  /** POST /v1/recommend — suggest fixes. Typed, used in increment 2. */
+  async recommend(project: unknown): Promise<RecommendResponse> {
+    return postJSON<RecommendResponse>("/v1/recommend", { project });
+  },
+
+  /** POST /v1/generate — render artifacts. Typed, used in increment 2. */
+  async generate(project: unknown): Promise<GenerateResponse> {
+    return postJSON<GenerateResponse>("/v1/generate", { project }, 200);
+  },
+
+  /** POST /v1/projects — save a project as a new version. Typed, increment 2. */
+  async saveProject(project: unknown): Promise<SavedVersion> {
+    return postJSON<SavedVersion>("/v1/projects", { project }, 201);
+  },
+
+  /** GET /v1/projects — list every stored project. Typed, increment 2. */
+  async listProjects(): Promise<ProjectsResponse> {
+    return getJSON<ProjectsResponse>("/v1/projects");
+  },
+
+  /** GET /v1/projects/{name} — load the latest version. Typed, increment 2. */
+  async loadProject(name: string, version?: string): Promise<{ project: unknown }> {
+    const query = version ? `?version=${encodeURIComponent(version)}` : "";
+    return getJSON<{ project: unknown }>(
+      `/v1/projects/${encodeURIComponent(name)}${query}`,
+    );
+  },
+
+  /** GET /v1/projects/{name}/versions — version history. Typed, increment 2. */
+  async listVersions(name: string): Promise<VersionsResponse> {
+    return getJSON<VersionsResponse>(
+      `/v1/projects/${encodeURIComponent(name)}/versions`,
+    );
+  },
+
+  /** GET /v1/projects/{name}/versions/{n} — exact version. Typed, increment 2. */
+  async loadVersion(name: string, versionNumber: number): Promise<{ project: unknown }> {
+    return getJSON<{ project: unknown }>(
+      `/v1/projects/${encodeURIComponent(name)}/versions/${versionNumber}`,
+    );
+  },
+
+  /** DELETE /v1/projects/{name} — delete a project and all its versions. */
+  async deleteProject(name: string): Promise<void> {
+    return delete_(`/v1/projects/${encodeURIComponent(name)}`);
+  },
+};
