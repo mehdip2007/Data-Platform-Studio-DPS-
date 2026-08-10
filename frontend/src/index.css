@@ -1,5 +1,15 @@
 :root {
   color-scheme: light dark;
+
+  --issue-error-bg: #fef2f2;
+  --issue-error-border: #dc2626;
+  --issue-warning-bg: #fffbeb;
+  --issue-warning-border: #d97706;
+  --issue-info-bg: #eff6ff;
+  --issue-info-border: #2563eb;
+
+  --field-error: #dc2626;
+  --field-required: #dc2626;
 }
 
 *,
@@ -12,4 +22,317 @@ body {
   margin: 0;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+  max-width: 900px;
+  margin-inline: auto;
+  padding: 1rem;
+}
+
+/* --- Wizard layout --- */
+
+.wizard__header h1 {
+  font-size: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.wizard__steps ol {
+  list-style: none;
+  display: flex;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0 0 1.5rem 0;
+  flex-wrap: wrap;
+}
+
+.wizard__steps a {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.75rem;
+  text-decoration: none;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 0.875rem;
+}
+
+.wizard__step--current {
+  font-weight: bold;
+  background: #e0e7ff;
+}
+
+.wizard__step-number {
+  font-weight: bold;
+}
+
+.wizard__content {
+  min-height: 300px;
+}
+
+.wizard__nav {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #ddd;
+}
+
+/* --- Form fields --- */
+
+.field {
+  margin-bottom: 1rem;
+}
+
+.field label {
+  display: block;
+  font-weight: 500;
+  margin-bottom: 0.25rem;
+}
+
+.field input,
+.field textarea,
+.field select {
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  font-size: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.field__required {
+  color: var(--field-required);
+}
+
+.field__error {
+  color: var(--field-error);
+  font-size: 0.875rem;
+  margin: 0.25rem 0 0 0;
+}
+
+/* --- Step --- */
+
+.step__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.step__help {
+  color: #666;
+  font-size: 0.875rem;
+  margin-bottom: 1rem;
+}
+
+.step__empty {
+  font-style: italic;
+  color: #888;
+  padding: 1rem;
+  background: #f9fafb;
+  border-radius: 4px;
+}
+
+/* --- Component / connection / environment cards --- */
+
+.component-card {
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.component-card__remove {
+  color: #dc2626;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+
+/* --- YAML preview --- */
+
+.yaml-preview {
+  background: #f3f4f6;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 1rem;
+  font-size: 0.875rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+/* --- Validation --- */
+
+.validation-result {
+  margin-top: 1.5rem;
+}
+
+.validation-error {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  background: var(--issue-error-bg);
+  border: 1px solid var(--issue-error-border);
+  border-radius: 4px;
+}
+
+/* --- Issue cards --- */
+
+.issue {
+  border-left: 4px solid;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+  border-radius: 0 4px 4px 0;
+}
+
+.issue--error {
+  border-color: var(--issue-error-border);
+  background: var(--issue-error-bg);
+}
+
+.issue--warning {
+  border-color: var(--issue-warning-border);
+  background: var(--issue-warning-bg);
+}
+
+.issue--info {
+  border-color: var(--issue-info-border);
+  background: var(--issue-info-bg);
+}
+
+.issue__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.issue__rule {
+  font-family: monospace;
+  font-size: 0.875rem;
+  background: rgba(0, 0, 0, 0.07);
+  padding: 0.125rem 0.375rem;
+  border-radius: 3px;
+}
+
+.issue__severity {
+  font-size: 0.75rem;
+  font-weight: bold;
+  padding: 0.125rem 0.5rem;
+  border-radius: 3px;
+}
+
+.issue--error .issue__severity {
+  background: var(--issue-error-border);
+  color: white;
+}
+
+.issue--warning .issue__severity {
+  background: var(--issue-warning-border);
+  color: white;
+}
+
+.issue--info .issue__severity {
+  background: var(--issue-info-border);
+  color: white;
+}
+
+.issue__message {
+  margin: 0 0 0.5rem 0;
+}
+
+.issue__remedy {
+  margin: 0 0 0.5rem 0;
+  font-size: 0.875rem;
+}
+
+.issue__components {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #666;
+}
+
+/* --- Issue list --- */
+
+.issue-list__group {
+  margin-bottom: 1.5rem;
+}
+
+.issue-list__group-title {
+  font-size: 1rem;
+  margin: 0 0 0.5rem 0;
+}
+
+.issue-list__empty {
+  font-style: italic;
+  color: #16a34a;
+}
+
+/* --- Buttons --- */
+
+button {
+  padding: 0.375rem 1rem;
+  font-size: 0.875rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: white;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: #f3f4f6;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* --- Dark mode adjustments --- */
+
+@media (prefers-color-scheme: dark) {
+  body {
+    background: #1a1a1a;
+    color: #e0e0e0;
+  }
+
+  .field input,
+  .field textarea,
+  .field select {
+    background: #2a2a2a;
+    color: #e0e0e0;
+    border-color: #444;
+  }
+
+  .wizard__steps a {
+    border-color: #444;
+  }
+
+  .wizard__step--current {
+    background: #3730a3;
+  }
+
+  .component-card {
+    border-color: #444;
+  }
+
+  .yaml-preview {
+    background: #2a2a2a;
+    border-color: #444;
+  }
+
+  .step__empty {
+    background: #2a2a2a;
+  }
+
+  button {
+    background: #2a2a2a;
+    color: #e0e0e0;
+    border-color: #444;
+  }
+
+  button:hover:not(:disabled) {
+    background: #3a3a3a;
+  }
+
+  .issue__rule {
+    background: rgba(255, 255, 255, 0.1);
+  }
 }
