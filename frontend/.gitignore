@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Generated API types (committed and drift-checked, but locally regenerated)
+# src/api/openapi.d.ts — NOT ignored; it is a committed artifact
+
+# Test coverage
+coverage/
+
+# Editor / OS
+.DS_Store
+*.local
