@@ -183,6 +183,26 @@ milestone → Review → Next milestone
 
 Never skip a stage. Build one module at a time.
 
+### Phase handoff scratchpads
+
+Every phase of work gets a **handoff scratchpad** at the repo root, created at the start of the
+phase and kept current until the phase merges. The naming format is:
+
+```
+HANDOFF-[milestone]-[component].md
+```
+
+Examples: `HANDOFF-m6-api.md`, `HANDOFF-m7-wizard.md`, `HANDOFF-m8-canvas.md`.
+
+A scratchpad is a transient companion to `HANDOFF.md` — `HANDOFF.md` is the durable, always-current
+summary; the scratchpad is the fast-moving, phase-specific detail (where things stand, what is
+committed vs uncommitted, the traps that cost time, the corrections applied, the known warts, and the
+exact next steps). Read `AGENT.md` → `HANDOFF.md` before the scratchpad; the scratchpad does not
+repeat them.
+
+Create the scratchpad at the **start** of a phase, update it as work progresses, and delete it (or
+let it be cleaned up) once the phase merges and `HANDOFF.md` has absorbed its durable conclusions.
+
 ## Definition of Done
 
 A task is done when `make check` passes **and** the documentation obligations are met:
