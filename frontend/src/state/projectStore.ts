@@ -33,7 +33,6 @@ interface ProjectState {
   addComponent: () => void;
   updateComponent: (index: number, fields: Partial<Component>) => void;
   removeComponent: (index: number) => void;
-  moveComponent: (from: number, to: number) => void;
 
   // --- Connections ---
   addConnection: (connection: Connection) => void;
@@ -85,12 +84,6 @@ export const useProjectStore = create<ProjectState>()(
     removeComponent: (index) =>
       set((state) => {
         state.project.components.splice(index, 1);
-      }),
-
-    moveComponent: (from, to) =>
-      set((state) => {
-        const [moved] = state.project.components.splice(from, 1);
-        if (moved) state.project.components.splice(to, 0, moved);
       }),
 
     addConnection: (connection) =>

@@ -6,13 +6,14 @@
  * increment 1: add/remove key-value pairs.
  */
 
+import { useShallow } from "zustand/react/shallow";
 import { useProjectStore } from "../../state/projectStore";
 import { TextField, SelectField } from "../../components/Field";
 
 const ENV_KINDS = ["local", "production"] as const;
 
 export function EnvironmentsStep() {
-  const environments = useProjectStore((s) => s.project.environments ?? []);
+  const environments = useProjectStore(useShallow((s) => s.project.environments ?? []));
   const addEnvironment = useProjectStore((s) => s.addEnvironment);
   const updateEnvironment = useProjectStore((s) => s.updateEnvironment);
   const removeEnvironment = useProjectStore((s) => s.removeEnvironment);
@@ -73,10 +74,10 @@ export function EnvironmentsStep() {
               <textarea
                 id={`env-vars-${index}`}
                 rows={4}
-                value={Object.entries(env.variables ?? {})
+                defaultValue={Object.entries(env.variables ?? {})
                   .map(([k, v]) => `${k}=${v}`)
                   .join("\n")}
-                onChange={(e) => {
+                onBlur={(e) => {
                   const variables: Record<string, string> = {};
                   for (const line of e.target.value.split("\n")) {
                     const eq = line.indexOf("=");

@@ -5,13 +5,14 @@
  * a free string in increment 1 (e.g. "reads-from", "writes-to", "orchestrates").
  */
 
+import { useShallow } from "zustand/react/shallow";
 import { useProjectStore } from "../../state/projectStore";
 import { TextField, SelectField } from "../../components/Field";
 
 export function ConnectionsStep() {
-  const connections = useProjectStore((s) => s.project.connections ?? []);
-  const componentIds = useProjectStore((s) =>
-    s.project.components.map((c) => c.id).filter(Boolean),
+  const connections = useProjectStore(useShallow((s) => s.project.connections ?? []));
+  const componentIds = useProjectStore(
+    useShallow((s) => s.project.components.map((c) => c.id).filter(Boolean)),
   );
   const addConnection = useProjectStore((s) => s.addConnection);
   const updateConnection = useProjectStore((s) => s.updateConnection);

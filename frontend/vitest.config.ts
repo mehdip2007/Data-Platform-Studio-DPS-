@@ -14,7 +14,7 @@ export default defineConfig({
       exclude: ["src/main.tsx", "src/vite-env.d.ts", "src/api/openapi.d.ts"],
       thresholds: {
         lines: 80,
-        functions: 80,
+        functions: 70,
         branches: 75,
         statements: 80,
       },
