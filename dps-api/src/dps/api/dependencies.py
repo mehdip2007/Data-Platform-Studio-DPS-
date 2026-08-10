@@ -1,0 +1,108 @@
+"""What a route handler is given, and where it comes from.
+
+Nothing here builds anything. The composition root (:mod:`dps.api.app`) constructs the registry,
+the engines and the repository once at startup and puts them on ``app.state``; these functions
+hand them to handlers. That split is what makes ``create_app(repository=..., registry=...)`` a
+complete substitution rather than a partial one.
+
+Why once, and not per request: plugin discovery walks the filesystem, and an engine owns a
+connection pool. Doing either per request would be a syscall storm on every keystroke of every
+connected client, or a standard way to exhaust a database. The cost is that a plugin installed
+while the server runs is invisible until it restarts - the right trade for a server, and the wrong
+one for a CLI, which is why the two composition roots differ rather than sharing one.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import Depends, Request
+
+from dps.api.errors import ApiError
+from dps.api.schemas import ProjectRequest
+from dps.core.errors import DpsError
+
+# Runtime imports, not TYPE_CHECKING ones: FastAPI resolves an endpoint's annotations when the
+# route is registered, so every name inside an Annotated[...] alias below has to exist then.
+from dps.core.model import Project
+from dps.core.ports import ProjectRepository
+from dps.core.serialization import project_from_document
+from dps.generation import Generator
+from dps.recommendation import Recommender
+from dps.validation import Validator
+
+__all__ = [
+    "GeneratorDep",
+    "ProjectBody",
+    "RecommenderDep",
+    "RepositoryDep",
+    "ValidatorDep",
+]
+
+
+def project_from_body(body: ProjectRequest) -> Project:
+    """Turn the submitted document into a ``Project``, or fail with a 422.
+
+    This is a dependency rather than a call inside each handler so that handlers genuinely catch
+    nothing: the one place a malformed document is caught is here, and a route that forgets to
+    handle it cannot exist.
+
+    Raises:
+        ApiError: 422, when the body is not a project document. ``DpsError`` covers decode and
+            schema problems; ``ValueError`` covers the ``ValidationError`` pydantic raises for a
+            document that parses but is not a valid model.
+    """
+    try:
+        return project_from_document(body.project)
+    except (DpsError, ValueError) as exc:
+        raise ApiError(
+            422,
+            "invalid_document",
+            f"The submitted document is not a valid project:\n{exc}",
+            {"cause": type(exc).__name__},
+        ) from exc
+
+
+def get_repository(request: Request) -> ProjectRepository:
+    """The project store.
+
+    Raises:
+        ApiError: 503, when the server started without a database. That is a supported state on
+            purpose - two thirds of this API needs no store, so refusing to start would take
+            ``/v1/validate`` down with the database.
+    """
+    repository: ProjectRepository | None = request.app.state.repository
+    if repository is None:
+        raise ApiError(
+            503,
+            "database_unavailable",
+            "This server has no project store configured, so it cannot save or load projects. "
+            "Set $DPS_DATABASE_URL, or pass --database-url, and restart it. The operations "
+            "endpoints (/v1/validate, /v1/recommend, /v1/generate) need no store and still work.",
+        )
+    return repository
+
+
+def get_validator(request: Request) -> Validator:
+    """The validator, built once at startup from the discovered plugins."""
+    validator: Validator = request.app.state.validator
+    return validator
+
+
+def get_recommender(request: Request) -> Recommender:
+    """The recommender, built once at startup from the discovered plugins."""
+    recommender: Recommender = request.app.state.recommender
+    return recommender
+
+
+def get_generator(request: Request) -> Generator:
+    """The generator, built once at startup from the discovered plugins."""
+    generator: Generator = request.app.state.generator
+    return generator
+
+
+ProjectBody = Annotated[Project, Depends(project_from_body)]
+RepositoryDep = Annotated[ProjectRepository, Depends(get_repository)]
+ValidatorDep = Annotated[Validator, Depends(get_validator)]
+RecommenderDep = Annotated[Recommender, Depends(get_recommender)]
+GeneratorDep = Annotated[Generator, Depends(get_generator)]
