@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dps-api"
+version = "0.2.0"
+description = "HTTP API for Data Platform Studio"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Data Platform Studio contributors" }]
+keywords = ["data-platform", "architecture", "api", "fastapi"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+
+# The API is a composition root: it is the layer that knows how to build a working system out of
+# the parts, so it depends on six of the seven other distributions and none of them depend on it.
+# Deliberately NOT folded into dps-backend, which would make FastAPI a transitive dependency of
+# everything that talks to the database - starting with the CLI, which needs no HTTP server at
+# all. See ADR-0001 and ADR-0013.
+dependencies = [
+    "dps-core",
+    "dps-plugin-sdk",
+    "dps-validation",
+    "dps-recommendation",
+    "dps-generation",
+    "dps-backend",
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+]
+
+[project.urls]
+Homepage = "https://github.com/dps/data-platform-studio"
+
+[tool.hatch.build.targets.wheel]
+# PEP 420 namespace package: there is deliberately no src/dps/__init__.py.
+packages = ["src/dps"]

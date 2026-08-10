@@ -199,9 +199,10 @@ dps-validation/     dps-validation: the rules that explain why an architecture i
 dps-recommendation/ dps-recommendation: proposed fixes for what validation finds wrong
 dps-generation/     dps-generation: renders a validated project into Docker Compose
 dps-backend/        dps-backend: the versioned document store for projects
+dps-api/            dps-api: the FastAPI HTTP API (validate, recommend, generate, projects)
 dps-cli/            dps-cli: the `dps` command
 plugins/            one isolated plugin per supported technology (each with its own templates/)
-backend/            FastAPI service                                        (M6, increment 2)
+backend/            reserved (empty)                                       (M6 landed in dps-api/)
 frontend/           Next.js Wizard and Canvas                              (M7, M8)
 deployments/        deployment assets                                      (M9)
 tests/              unit, property and integration suites

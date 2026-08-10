@@ -28,18 +28,20 @@ test: ## Run the test suite with coverage
 coverage-per-package: ## Enforce the coverage floor on each package, not just the total
 	@# A single global floor lets a well-tested package hide an untested one: dps.core at 100%
 	@# masked dps.plugin_sdk.sources at 55% and the gate stayed green.
-	@for pkg in core plugin_sdk validation recommendation generation backend cli; do \
+	@for pkg in core plugin_sdk validation recommendation generation backend api cli; do \
 		printf '  dps.%-11s ' "$$pkg"; \
 		uv run coverage report --include="*/dps/$$pkg/*" --fail-under=$(COVERAGE_FLOOR) \
 			--format=total 2>/dev/null \
 			|| { echo "FAILED: below the $(COVERAGE_FLOOR)% floor"; exit 1; }; \
 	done
 
-schema: ## Regenerate the committed JSON Schema for the project format
+schema: ## Regenerate the committed JSON Schema and OpenAPI schema
 	uv run python scripts/generate_schema.py
+	uv run python scripts/generate_openapi.py
 
-schema-check: ## Fail if the committed JSON Schema is out of date
+schema-check: ## Fail if either committed schema is out of date
 	uv run python scripts/generate_schema.py --check
+	uv run python scripts/generate_openapi.py --check
 
 check: lint typecheck test schema-check ## Everything CI runs
 

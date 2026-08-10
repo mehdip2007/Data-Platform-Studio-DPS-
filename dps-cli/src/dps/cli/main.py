@@ -12,6 +12,7 @@ Subcommands:
 - ``dps recommend [FILE]``  - fixes the validator's issues suggest, and a way to accept one.
 - ``dps generate [FILE] -o DIR`` - render a validated project into Docker Compose artifacts.
 - ``dps projects ...``       - save, list and load projects from the versioned store.
+- ``dps serve``             - run the HTTP API (M6 increment 2, ADR-0013).
 
 The interface is deliberately stdlib-only (``argparse``) to keep the dependency surface minimal.
 
@@ -40,7 +41,7 @@ from dps.recommendation import Recommender
 from dps.validation import Validator
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
     from datetime import datetime
 
     from dps.core.model import Project
@@ -76,16 +77,22 @@ def main(
     parser = _build_parser()
     args = parser.parse_args(argv)
 
-    if args.command == "plugins":
-        return _run_plugins(args, registry)
-    if args.command == "validate":
-        return _run_validate(args, registry)
-    if args.command == "recommend":
-        return _run_recommend(args, registry)
-    if args.command == "generate":
-        return _run_generate(args, registry)
+    # The four registry-only commands dispatch through a table rather than a fifth `if`: they all
+    # take the same two arguments, and the chain was long enough to trip the return-count limit
+    # once `serve` joined it.
+    over_registry: dict[str, Callable[[argparse.Namespace, Registry | None], int]] = {
+        "plugins": _run_plugins,
+        "validate": _run_validate,
+        "recommend": _run_recommend,
+        "generate": _run_generate,
+    }
+    handler = over_registry.get(args.command)
+    if handler is not None:
+        return handler(args, registry)
     if args.command == "projects":
         return _run_projects(args, repository)
+    if args.command == "serve":
+        return _run_serve(args, registry, repository)
 
     parser.print_help()
     return 0
@@ -180,8 +187,44 @@ def _build_parser() -> argparse.ArgumentParser:
     )
 
     _add_projects_parser(subparsers)
+    _add_serve_parser(subparsers, common)
 
     return parser
+
+
+def _add_serve_parser(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    common: argparse.ArgumentParser,
+) -> None:
+    """Build ``dps serve``."""
+    serve = subparsers.add_parser(
+        "serve",
+        parents=[common],
+        help="Run the HTTP API.",
+        description=(
+            "Run the HTTP API. Nothing is authenticated, which is why this binds loopback by "
+            "default; see docs/api/limitations.md before changing that."
+        ),
+    )
+    serve.add_argument(
+        "--database-url",
+        metavar="URL",
+        help="Async SQLAlchemy URL for the project store. Overrides $DPS_DATABASE_URL.",
+    )
+    serve.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help=(
+            "Interface to bind (default: 127.0.0.1). Every endpoint is open, including DELETE, "
+            "so binding a public interface exposes the store to anyone who can reach the port."
+        ),
+    )
+    serve.add_argument("--port", type=int, default=8000, help="Port to bind (default: 8000).")
+    serve.add_argument(
+        "--reload",
+        action="store_true",
+        help="Restart on source changes. Development only.",
+    )
 
 
 def _add_projects_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -717,3 +760,56 @@ def _stamp(moment: datetime) -> str:
     a local-time string from one would be a quiet lie about what is recorded.
     """
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# --------------------------------------------------------------------------- #
+# serve                                                                        #
+# --------------------------------------------------------------------------- #
+
+
+def _run_serve(
+    args: argparse.Namespace,
+    registry: Registry | None,
+    repository: ProjectRepository | None,
+) -> int:
+    """Run the HTTP API.
+
+    The store is resolved here rather than left to the app factory so that a missing database URL
+    is a startup error with an obvious remedy, instead of a server that accepts connections and
+    answers 503 to every persistence request.
+
+    ``--reload`` cannot serve an app object - uvicorn's reloader re-imports by name in a fresh
+    process, so a constructed app would be discarded. It is passed the import string instead,
+    which means the injected registry and repository do not apply and discovery runs again in the
+    child. That is stated rather than silently ignored.
+    """
+    if repository is None:
+        resolved = _repository_for(args)
+        if resolved is None:
+            return 1
+        repository = resolved
+
+    import uvicorn  # noqa: PLC0415
+
+    from dps.api import create_app  # noqa: PLC0415
+
+    if args.reload:
+        print(
+            "dps: --reload re-imports the app in a fresh process, so plugin discovery runs there "
+            "and any injected store is not used.",
+            file=sys.stderr,
+        )
+        uvicorn.run("dps.api:create_app", factory=True, host=args.host, port=args.port, reload=True)
+        return 0
+
+    app = create_app(repository=repository, registry=registry)
+    print(f"dps: serving on http://{args.host}:{args.port}")
+    print(f"dps: interactive docs at http://{args.host}:{args.port}/docs")
+    if args.host not in {"127.0.0.1", "localhost", "::1"}:
+        print(
+            f"dps: warning - bound to {args.host}, and nothing in this API is authenticated. "
+            f"Anyone who can reach this port can read, overwrite and delete every project.",
+            file=sys.stderr,
+        )
+    uvicorn.run(app, host=args.host, port=args.port)
+    return 0

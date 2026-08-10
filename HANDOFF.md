@@ -5,11 +5,15 @@ See `AGENT.md` for the durable project constitution; this file is the fast-movin
 
 ## Current progress
 
-Milestones **M1-M4 are complete and merged to `main`** (PRs #1-#3). **M5 is complete and awaiting
-merge** in PR #4. **M6's first increment - persistence and versioning - is complete** on the
-`m6-backend` branch. Seven distributions live in one uv workspace under the `dps` namespace
-package: `dps-core`, `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-generation`,
-`dps-backend`, `dps-cli`.
+Milestones **M1-M5 are complete and merged to `main`** (PRs #1-#4), as is **M6's first increment -
+persistence and versioning** (PR #5). **M6's second increment - the HTTP API - is complete in the
+working tree** (`m6-api` branch): `dps-api` package, endpoint + serve tests, `dps serve`, and a
+committed OpenAPI schema. ADR-0013 and `docs/api/` are committed; the code is committed in three
+follow-up commits and awaiting push + PR.
+
+Eight distributions live in one uv workspace under the `dps` namespace package: `dps-core`,
+`dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-generation`, `dps-backend`,
+`dps-api`, `dps-cli`.
 
 - **M1 - Core**: the immutable Canonical Project Model, its YAML/JSON codec, JSON Schema, and
   migrations. `core/` never imports outward (ADR-0001); technologies are opaque plugin ids the
@@ -31,8 +35,14 @@ package: `dps-core`, `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `
   connections table. Append-only, so rollback is "load version N, save it". `ProjectRepository` in
   `dps.core.ports.projects` is the core's first **async** port. `dps projects
   save|list|versions|load|delete`. See ADR-0012 and `docs/backend/overview.md`.
+- **M6 increment 2 - HTTP API**: `dps-api`, FastAPI over the `ProjectRepository` and the three
+  engines. Two surfaces that do not know about each other: operations (`/v1/validate`,
+  `/v1/recommend`, `/v1/generate`) take a project in the body and store nothing; persistence
+  (`/v1/projects/...`) saves and does not validate. The wire format is the canonical document - no
+  API-specific project type. One error body shape for every non-2xx. `dps serve` binds loopback by
+  default. Committed OpenAPI schema with a drift check. See ADR-0013 and `docs/api/`.
 
-## Completed subtasks (this session)
+## Completed subtasks (previous session)
 
 - Reviewed the merged M5 work and gave PR #4 a real title and body (it had the auto-generated
   "Worktree m5 artifact generator").
@@ -43,21 +53,32 @@ package: `dps-core`, `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `
 - Wrote one behavioural contract run against both repository implementations, and `dps projects`.
 - Wrote `docs/backend/` and updated README / ROADMAP / CHANGELOG / AGENT / HANDOFF.
 
+## Completed subtasks (this session)
+
+- PRs #4 (M5) and #5 (M6 increment 1) both merged. **No rebase was needed:** #5 was merged into the
+  M5 branch *before* #4 was merged into `main`, so #4 carried both milestones across in one go.
+  `git log origin/main..m6-backend` is empty. The stacked branches can be deleted whenever.
+- Ignored agent tool scratch directories. `ruff format --check` covers Python inside Markdown, so
+  an untracked plan file with a code fence in it failed `make check` on the laptop while CI - which
+  checks out clean - stayed green. A gate that fails on only one machine is worse than no gate.
+- Settled the open API-shape question and wrote **ADR-0013**, `docs/api/` (the mandated six), and
+  these living documents - all before any `dps-api` code, per the standing convention.
+
 ## Next steps
 
-**M6 increment 2 - the FastAPI HTTP server.** The repository is already async, so the API is a thin
-wrapper rather than an adaptation layer; the work is in the HTTP shape - status codes, error
-bodies, what `ProjectNotFoundError` looks like as a 404.
+1. **Push `m6-api` and open a PR against `main`.** `main` already has M5 and M6 increment 1, so the
+   diff is increment 2 only. No rebase needed.
+2. **Watch CI.** It runs a `postgres:16` service, so the 27 locally-skipped integration tests
+   actually execute. Nothing in this increment touches the repository, so they should stay green.
+3. **Then: optimistic concurrency** - compare-and-swap on `version_number`. It is the oldest
+   outstanding item; it was deferred from increment 1 for wanting a client to report conflicts to,
+   and that reason expires the moment this lands. Sketch in `docs/api/future-work.md`; the contract
+   test belongs in `tests/contract/project_repository.py` so it runs against every store.
 
-Worth settling first: whether the API exposes validate/recommend/generate as endpoints over a
-*stored* project, or only as operations on a submitted one. The first makes the server the place
-work happens; the second keeps it a store. M7's Wizard is the client that decides.
-
-Optimistic concurrency (compare-and-swap on `version_number`) waits on this increment, because a
-conflict needs a client to report it to.
-
-**Merge order:** PR #4 (M5) should land before the M6 branch, which is stacked on it. Once it does,
-rebase `m6-backend` onto `main` so the M6 diff is M6 only.
+Explicitly still **out of scope**: a health endpoint (M9 is its consumer) and authentication (DPS
+has no user model; adding auth means inventing one - its own ADR, probably its own milestone). The
+last means **this server must not face a network you do not control**; `dps serve` binds loopback by
+default because of it.
 
 ## Two decisions made while implementing, worth knowing about
 

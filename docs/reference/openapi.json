@@ -1,0 +1,824 @@
+{
+  "components": {
+    "schemas": {
+      "GenerateResponse": {
+        "description": "Rendered artifacts, as paths to content.\n\nNothing is written to disk: the server has no output directory and no business choosing a path\non the client's machine.",
+        "properties": {
+          "artifacts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Artifacts",
+            "type": "object"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/GenerationProblemModel"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "artifacts",
+          "problems"
+        ],
+        "title": "GenerateResponse",
+        "type": "object"
+      },
+      "GenerationProblemModel": {
+        "description": "One thing that stopped a component, or the whole run, from generating.",
+        "properties": {
+          "component_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component Id"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "component_id",
+          "message"
+        ],
+        "title": "GenerationProblemModel",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "IssueModel": {
+        "description": "One validation issue.",
+        "properties": {
+          "components": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "remedy": {
+            "title": "Remedy",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "severity",
+          "message",
+          "remedy",
+          "components",
+          "path"
+        ],
+        "title": "IssueModel",
+        "type": "object"
+      },
+      "ProjectDocument": {
+        "description": "A project on its way out, in exactly the form it can be sent back in.",
+        "properties": {
+          "project": {
+            "additionalProperties": true,
+            "description": "A canonical project document: the JSON form of dps.project.yaml, described by docs/reference/project-model.schema.json. It carries its own schema_version.",
+            "title": "Project",
+            "type": "object"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "title": "ProjectDocument",
+        "type": "object"
+      },
+      "ProjectRequest": {
+        "description": "The body of every operation and of a save.",
+        "properties": {
+          "project": {
+            "additionalProperties": true,
+            "description": "A canonical project document: the JSON form of dps.project.yaml, described by docs/reference/project-model.schema.json. It carries its own schema_version.",
+            "title": "Project",
+            "type": "object"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "title": "ProjectRequest",
+        "type": "object"
+      },
+      "ProjectSummary": {
+        "description": "One project in a listing.",
+        "properties": {
+          "last_modified": {
+            "title": "Last Modified",
+            "type": "string"
+          },
+          "latest_version": {
+            "title": "Latest Version",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version_count": {
+            "title": "Version Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "latest_version",
+          "version_count",
+          "last_modified"
+        ],
+        "title": "ProjectSummary",
+        "type": "object"
+      },
+      "ProjectsResponse": {
+        "description": "Every project in the store, ordered by name.\n\nAn empty store is this with an empty list, not a 404: \"nothing stored yet\" is an answer.",
+        "properties": {
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectSummary"
+            },
+            "title": "Projects",
+            "type": "array"
+          }
+        },
+        "required": [
+          "projects"
+        ],
+        "title": "ProjectsResponse",
+        "type": "object"
+      },
+      "RecommendResponse": {
+        "description": "Suggestions, and what did not survive verification.",
+        "properties": {
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "rejected": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedModel"
+            },
+            "title": "Rejected",
+            "type": "array"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionModel"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "summary",
+          "suggestions",
+          "rejected"
+        ],
+        "title": "RecommendResponse",
+        "type": "object"
+      },
+      "RejectedModel": {
+        "description": "A suggestion that was proposed and then held back, with what applying it would have broken.\n\nReported rather than hidden so a rule author can see their own rule misfiring.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ],
+        "title": "RejectedModel",
+        "type": "object"
+      },
+      "SavedVersion": {
+        "description": "The version a save produced.\n\n``version`` and ``version_number`` are not the same number. The first is the author's own\nstring and is *not* unique - nothing requires changing it between saves. The second is the\nrepository's counter and is the only unambiguous address for a version.",
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "version_number": {
+            "title": "Version Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "version_number",
+          "schema_version",
+          "created_at"
+        ],
+        "title": "SavedVersion",
+        "type": "object"
+      },
+      "SuggestionModel": {
+        "description": "One offered suggestion. Applying it is the client's job - the server holds no draft.",
+        "properties": {
+          "components": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "rule",
+          "summary",
+          "components"
+        ],
+        "title": "SuggestionModel",
+        "type": "object"
+      },
+      "ValidateResponse": {
+        "description": "The answer to \"is this project valid\".",
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/IssueModel"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project",
+          "valid",
+          "summary",
+          "issues"
+        ],
+        "title": "ValidateResponse",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VersionEntry": {
+        "description": "One entry in a project's history. The name lives on the response, not on every row.",
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "version_number": {
+            "title": "Version Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version_number",
+          "version",
+          "schema_version",
+          "created_at"
+        ],
+        "title": "VersionEntry",
+        "type": "object"
+      },
+      "VersionsResponse": {
+        "description": "A project's history, newest first.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionEntry"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "versions"
+        ],
+        "title": "VersionsResponse",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Two surfaces that do not know about each other.\n\n**Operations** - `/v1/validate`, `/v1/recommend`, `/v1/generate` - take a project **in the request\nbody** and store nothing. They are pure functions of what was submitted, which is what lets a\nclient ask about a draft that has never been saved.\n\n**Persistence** - `/v1/projects/...` - saves, lists and loads versions. It does not validate.\n\nA project on the wire is always the canonical document: the JSON form of `dps.project.yaml`,\ndescribed by `docs/reference/project-model.schema.json`. There is no API-specific project type, so\na document saved by the CLI is readable here with no translation.\n\nEvery non-2xx response has the same body: `error`, `message`, `detail`.\n\n**Nothing is authenticated.** Every endpoint is open, including `DELETE`.\n",
+    "title": "Data Platform Studio",
+    "version": "0.2.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/generate": {
+      "post": {
+        "description": "Validate, then render artifacts if the project is clean.\n\nReturns the artifacts in the body as a path-to-content mapping. Nothing is written to disk:\nthe server has no output directory and no business choosing a path on the client's machine.\n\nRaises:\n    ApiError: 422 ``validation_failed`` when the project has validation errors - generation is\n        gated (ADR-0011), so there is nothing to return. 422 ``nothing_generated`` when the\n        project is clean but no installed plugin had a template for any of its technologies.\n        Two distinct codes because the two have completely different fixes, and a client that\n        sees only a status cannot tell them apart.",
+        "operationId": "generate_v1_generate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Render deployment artifacts for a submitted project",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/v1/projects": {
+      "get": {
+        "description": "Every project, ordered by name.\n\nAn empty store is a 200 with an empty list, not a 404: \"nothing stored yet\" is an answer, and\nthe caller named nothing that was expected to exist.",
+        "operationId": "list_projects_v1_projects_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List every stored project",
+        "tags": [
+          "projects"
+        ]
+      },
+      "post": {
+        "description": "Store a project. Always appends; there is no update.\n\nConcurrent saves both succeed and both get a version - the store serialises the numbering so\nneither is lost. Neither client is told the other happened, which is the gap optimistic\nconcurrency will close.",
+        "operationId": "save_v1_projects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedVersion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save a project as a new version",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/v1/projects/{name}": {
+      "delete": {
+        "description": "Remove the project and every version of it.\n\nThere is no soft delete and no undo, and - until authentication exists - nothing at all stands\nbetween this endpoint and anyone who can reach the port. See docs/api/limitations.md.",
+        "operationId": "delete_v1_projects__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete a project and its entire history",
+        "tags": [
+          "projects"
+        ]
+      },
+      "get": {
+        "description": "The newest version, or the newest one carrying ``version``.\n\nThe returned document can be posted straight back to this endpoint or to any operation with no\ntranslation, because it is the same canonical document throughout.",
+        "operationId": "load_v1_projects__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The author's own version string. NOT an exact address - it is not unique, so this returns the newest version carrying it. Use /versions/{version_number} to name one version exactly.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The author's own version string. NOT an exact address - it is not unique, so this returns the newest version carrying it. Use /versions/{version_number} to name one version exactly.",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDocument"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Load a project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/v1/projects/{name}/versions": {
+      "get": {
+        "description": "Every stored version, newest first.\n\nBoth numbers are reported side by side because one of them is ambiguous and the other is not.",
+        "operationId": "list_versions_v1_projects__name__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List a project's versions",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/v1/projects/{name}/versions/{version_number}": {
+      "get": {
+        "description": "Exactly that version - the address to use for anything reproducible.\n\nRollback is this call followed by a save, which appends rather than destroys.",
+        "operationId": "load_version_v1_projects__name__versions__version_number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_number",
+            "required": true,
+            "schema": {
+              "title": "Version Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDocument"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Load one exact version",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/v1/recommend": {
+      "post": {
+        "description": "Validate, then suggest fixes for what validation found.\n\nValidation happens here rather than in a separate call the client has to make first, because\nrecommending against issues the client computed would mean trusting issues the server did not\nproduce.\n\nEvery suggestion offered has already been verified by applying it to a derived project and\nre-validating (ADR-0010). The derived projects are discarded - the submitted one is immutable\nand untouched.",
+        "operationId": "recommend_v1_recommend_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest fixes for a submitted project",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/v1/validate": {
+      "post": {
+        "description": "Check a project and report every issue found.\n\nA project with errors is still a 200. \"Your project has nine errors\" is a successful answer to\n\"is my project valid\" - the status code says whether the question was answered, not whether\nthe answer was welcome. Read ``valid``.",
+        "operationId": "validate_v1_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Validate a submitted project",
+        "tags": [
+          "operations"
+        ]
+      }
+    }
+  }
+}
