@@ -47,10 +47,14 @@ hosted offering, which it does not ([PRODUCT.md](../../PRODUCT.md)).
 
 ## Client-side pre-validation
 
-Every edit round-trips to the API for validation. For a local server on loopback this is fast, but
-catching the most common errors client-side (duplicate component ids, a connection pointing at a
-nonexistent component, a missing required field) would give instant feedback without the round
-trip.
+Today validation is on demand: the user presses Validate on the Review step, and that is the only
+request. Increment 2 is expected to validate as the draft changes, and at that point every edit
+round-trips to the API. For a local server on loopback that is fast, but catching the most common
+errors client-side (duplicate component ids, a connection pointing at a nonexistent component, a
+missing required field) would give instant feedback without the round trip.
+
+Note that this only becomes a question once validation is automatic. It is not a reason to delay
+validating on edit - the round trip is cheap on loopback - it is a refinement of it.
 
 The risk is drift: a rule duplicated in TypeScript can disagree with the Python source of truth.
 The resolution is to pre-validate only the structural rules the model itself enforces (the

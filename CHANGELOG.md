@@ -30,8 +30,9 @@ is in progress.
   a validation store for the report. One store per concern, not one global god-store.
 - A five-step guided form: project metadata, components, connections, environments, review. The
   Review step assembles the draft as YAML and offers a Validate button that POSTs to `/v1/validate`.
-- Live validation rendering each issue as four separate fields (rule, severity, message, remedy),
-  because teaching is a product function - a beginner learns the domain from the issues.
+- On-demand validation rendering each issue as four separate fields (rule, severity, message,
+  remedy), because teaching is a product function - a beginner learns the domain from the issues.
+  Validation runs when the user asks for it, not as they type; validating on edit is increment 2.
 - The accessibility target is WCAG 2.1 AA, enforced statically by `eslint-plugin-jsx-a11y` in CI.
 - `make` targets: `frontend-install`, `frontend-dev`, `frontend-build`, `frontend-test`,
   `frontend-lint`, `frontend-api-types`, `check-frontend`. A frontend CI job runs lint, typecheck,

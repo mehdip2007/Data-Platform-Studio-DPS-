@@ -281,8 +281,10 @@ The core interaction: design (guided form) → validate → read the remedy → 
 - A generated API client typed for all seven endpoints, exercised by one (`/v1/validate`)
 - A project-builder store (Zustand + Immer) holding the draft in the canonical document shape
 - A five-step guided form: project metadata, components, connections, environments, review
-- Live validation on the Review step, rendering each issue as four separate fields (rule, severity,
-  message, remedy)
+- On-demand validation from the Review step, rendering each issue as four separate fields (rule,
+  severity, message, remedy). The user asks; the Wizard does not validate as they type. Automatic
+  validation on edit is increment 2 - the API already supports it (it takes the draft in the body
+  and stores nothing), so this is a UI choice, not an architectural limit
 
 ### Increment 2 - the rest of the loop (next)
 

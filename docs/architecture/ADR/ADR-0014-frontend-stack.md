@@ -51,10 +51,27 @@ increment.
 
 ### The package manager is pnpm
 
-`pnpm` 9, alongside `uv` for the Python workspace. There is no unifying build orchestrator (Nx,
-Turborepo); the two toolchains are coordinated through `make` targets, matching the decision
-recorded in Phase 3 of the project's tech-stack discovery (no cross-language orchestrator until
-real JS complexity demands one).
+`pnpm` 11, alongside `uv` for the Python workspace, and pinned to that major in CI. There is no
+unifying build orchestrator (Nx, Turborepo); the two toolchains are coordinated through `make`
+targets, matching the decision recorded in Phase 3 of the project's tech-stack discovery (no
+cross-language orchestrator until real JS complexity demands one).
+
+pnpm 11 refuses to run any dependency's install scripts unless that dependency is named, which is
+the behaviour we want. `pnpm-workspace.yaml` grants exactly one - esbuild, which needs its
+postinstall to select the right prebuilt binary:
+
+```yaml
+allowBuilds:
+  esbuild: true
+```
+
+Worth knowing, because it is easy to conclude the opposite: pnpm 11 **renamed** this setting.
+pnpm 10's `onlyBuiltDependencies` (a list) is silently ignored, and the `pnpm` key in
+`package.json` is ignored with a warning. Both failure modes look identical - installs abort with
+`ERR_PNPM_IGNORED_BUILDS` - which makes it appear that no targeted setting works and that the
+blanket `dangerouslyAllowAllBuilds: true` is the only option. It is not, and that flag is not used
+here: it would permit install scripts from every dependency in the tree, which is a supply-chain
+surface taken on for the sake of one package.
 
 ### The dev server proxies to the API
 

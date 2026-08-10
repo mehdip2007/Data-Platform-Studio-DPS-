@@ -93,10 +93,20 @@ around it:
   `value={Object.entries({}).join("\n")}` = `""`, and the textarea is wiped. Fix: uncontrolled
   textarea with `defaultValue` + `onBlur` (parse only when the user leaves the field).
 
-- **pnpm 11 requires `dangerouslyAllowAllBuilds: true` for esbuild postinstall.** Without it, every
-  `pnpm` script fails with `[ERR_PNPM_IGNORED_BUILDS]` because pnpm's pre-run dependency check
-  (enabled by default in 11) refuses to proceed. The setting lives in `pnpm-workspace.yaml`. The
-  earlier `onlyBuiltDependencies` key was ignored by pnpm 11.21.
+- **pnpm 11 renamed the install-script allowlist to `allowBuilds`.** Without a grant for esbuild,
+  every `pnpm` command fails with `[ERR_PNPM_IGNORED_BUILDS]`. The trap is that the *old* ways of
+  granting it fail silently and identically: pnpm 10's `onlyBuiltDependencies` (a list) in
+  `pnpm-workspace.yaml` is ignored, and a `pnpm` key in `package.json` is ignored with a warning.
+  Both look like "no targeted setting works", which is what motivated reaching for the blanket
+  `dangerouslyAllowAllBuilds: true`. The correct, narrow form is a name -> bool map:
+
+  ```yaml
+  allowBuilds:
+    esbuild: true
+  ```
+
+  Verified with a clean `rm -rf node_modules && pnpm install --frozen-lockfile`. `pnpm config list`
+  is what surfaces the real key name.
 
 - **Vitest 2.x depends on Vite 5** (type conflict with Vite 6 — `Plugin` types from two different
   Vite versions). Fix: use Vitest 3.x, which supports Vite 6.
@@ -133,10 +143,6 @@ around it:
   strings, numbers, booleans, arrays, and objects — enough to show the user what their project looks
   like. For the canonical output, the API's load/save round-trips through the Python codec. A future
   improvement is to fetch a canonical YAML from the API (it already serializes the document).
-
-- **`dangerouslyAllowAllBuilds: true`** in `pnpm-workspace.yaml` is broader than needed (only esbuild
-  requires it). A targeted `onlyBuiltDependencies: [esbuild]` would be safer, but pnpm 11.21 did not
-  honor it. Revisit when pnpm fixes the setting recognition.
 
 - **No production build serving story yet.** `vite dev` against `dps serve` is the only way to run
   the Wizard. How the built frontend is served (by `dps serve` itself? a separate static host?) is

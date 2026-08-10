@@ -1,3 +1,12 @@
-dangerouslyAllowAllBuilds: true
-onlyBuiltDependencies:
-  - esbuild
+# esbuild ships prebuilt binaries and needs its postinstall script to select the
+# right one. pnpm 11 refuses to run any dependency's install scripts unless it is
+# named here, which is the behaviour we want: this grants esbuild specifically,
+# and nothing else.
+#
+# The key is `allowBuilds` (a name -> bool map). pnpm 10's `onlyBuiltDependencies`
+# (a list) is silently IGNORED by pnpm 11 - installs fail with
+# ERR_PNPM_IGNORED_BUILDS and it looks as though no targeted setting works, which
+# is what previously motivated the far broader `dangerouslyAllowAllBuilds: true`.
+# That flag permitted install scripts from every dependency; it is not needed.
+allowBuilds:
+  esbuild: true
