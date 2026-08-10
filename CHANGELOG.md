@@ -40,6 +40,34 @@ is in progress.
 - Module documentation under `docs/wizard/` (overview, architecture, api, sequence, limitations,
   future-work) and ADR-0014 in the index.
 
+**Wizard, increment 2** (`frontend/`, `dps-api`, M7)
+
+- `POST /v1/recommend/apply` - **a new API endpoint**, because the loop could not be closed
+  without one. `/v1/recommend` returns a suggestion as four *display* fields and drops the change
+  it describes, so a browser had a sentence and no way to act on it; ADR-0013's claim that
+  "applying is a client-side operation" was wrong about that. The endpoint takes
+  `{project, suggestion_id}`, rebuilds the suggestion set from the submitted draft, applies the
+  named one with the real `Suggestion.apply`, and returns the derived document. Stateless like the
+  rest of that surface. Model derivation therefore stays in one language (ADR-0003), and an id
+  cannot name a change the recommender would not have proposed for exactly this draft. See
+  ADR-0015.
+- `unknown_suggestion` (404) for an id that is not in a fresh run. That covers two *ordinary*
+  cases, not just typos: an id taken before an unrelated edit, and a suggestion applied twice - the
+  first apply closes the gap, so the next run does not propose it. `detail.available` carries the
+  current ids so a client refreshes in place instead of surfacing an error.
+- Accept a suggestion in the Wizard and watch the issue disappear: apply, then re-validate, then
+  refresh the suggestion list. The browser never computes a model change.
+- Generation: preview and download the rendered `docker-compose.yml`. The Generate button is
+  disabled while the project has errors and says why, because generation is gated (ADR-0011) and a
+  greyed-out button that explains itself teaches more than a 422 does. `validation_failed` and
+  `nothing_generated` are distinguished in the UI - same status, different fixes.
+- Persistence: save a version, list saved projects, browse version history, and load one back.
+  Both numbers are shown side by side, with a caption saying which is unique, because `version` is
+  the author's own string and is *not* unique while `version_number` is.
+- Three more stores - recommendations, generation, persistence - each holding one answer the API
+  gave about the draft. None of them holds the draft; only `projectStore` does.
+- 125 frontend tests, 97% line and 93% branch coverage; 816 Python tests.
+
 Deferred to M7 increment 2: recommendations (accept/apply UI), generation (artifact preview),
 persistence (save, load, version history), and schema-driven component settings forms.
 

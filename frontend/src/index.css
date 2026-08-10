@@ -336,3 +336,143 @@ button:disabled {
     background: rgba(255, 255, 255, 0.1);
   }
 }
+
+/* --- Increment 2: suggestions, artifacts, history --- */
+
+/* VersionHistory uses this to label an actions column that needs no visible
+   heading. Clip rather than display:none — a hidden element is not announced. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.step__gate {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+.suggestions {
+  margin-top: 0.5rem;
+}
+
+.suggestions__summary,
+.suggestions__empty {
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+/* Informational, not a failure: a stale suggestion is an ordinary outcome, so
+   it reads as a notice rather than borrowing the error colour. */
+.suggestions__stale {
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+  background: var(--issue-info-bg);
+  border: 1px solid var(--issue-info-border);
+  border-radius: 4px;
+}
+
+.suggestions__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.suggestion {
+  border-left: 4px solid var(--issue-info-border);
+  background: var(--issue-info-bg);
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+  border-radius: 0 4px 4px 0;
+}
+
+.suggestion__summary {
+  margin: 0 0 0.25rem;
+  font-weight: 600;
+}
+
+.suggestion__meta {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.suggestions__rejected,
+.artifacts__problems {
+  margin-top: 1rem;
+  font-size: 0.9rem;
+}
+
+.artifacts {
+  margin-top: 1.5rem;
+}
+
+.artifact pre,
+.yaml-preview {
+  overflow-x: auto;
+  padding: 0.75rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.artifacts__refusal {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  background: var(--issue-warning-bg);
+  border: 1px solid var(--issue-warning-border);
+  border-radius: 4px;
+}
+
+.save-result {
+  margin-top: 1rem;
+}
+
+.history {
+  margin-top: 0.75rem;
+}
+
+.history__projects {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+
+.history__meta {
+  margin-left: 0.5rem;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.history__versions table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.history__versions th,
+.history__versions td {
+  text-align: left;
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.history__caption {
+  caption-side: bottom;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  opacity: 0.8;
+  text-align: left;
+}

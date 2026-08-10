@@ -164,6 +164,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recommend/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply one suggestion to a submitted project
+         * @description Apply one suggestion and return the derived project.
+         *
+         *     The suggestion set is **rebuilt from the submitted draft** rather than trusted from the
+         *     caller. That is what makes the id safe to accept: it is resolved against a set the server just
+         *     computed from the caller's own document, so it cannot name a change the recommender would not
+         *     have proposed for exactly this project. There is no token to forge and no state to
+         *     desynchronise (ADR-0015).
+         *
+         *     The change itself is computed by ``Suggestion.apply``, which wraps exactly one
+         *     ``Project.with_*`` derivation and therefore re-runs every invariant (ADR-0010). This is the
+         *     reason the endpoint exists at all: a browser reimplementing it would be a second definition of
+         *     the model that does not.
+         *
+         *     Stores nothing, like the rest of this surface. The caller swaps its draft for the returned
+         *     document and calls ``/v1/validate`` to see the new issue list.
+         *
+         *     Raises:
+         *         ApiError: 404 ``unknown_suggestion``, when the id is not in a fresh run over this draft.
+         *             That covers two ordinary cases, not just typos: an id taken before an unrelated edit,
+         *             and a suggestion applied twice - the first apply closes the gap it addressed, so the
+         *             next run does not propose it. ``detail.available`` carries the current ids so a client
+         *             can refresh in place instead of guessing.
+         */
+        post: operations["apply_suggestion_v1_recommend_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/validate": {
         parameters: {
             query?: never;
@@ -192,6 +233,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ApplyRequest
+         * @description The body of ``POST /v1/recommend/apply``.
+         *
+         *     Both fields are required, and the draft is one of them: the server holds no project, so
+         *     applying a suggestion means sending back the thing it should be applied to (ADR-0015).
+         */
+        ApplyRequest: {
+            /**
+             * Project
+             * @description A canonical project document: the JSON form of dps.project.yaml, described by docs/reference/project-model.schema.json. It carries its own schema_version.
+             */
+            project: {
+                [key: string]: unknown;
+            };
+            /**
+             * Suggestion Id
+             * @description The id of a suggestion from a /v1/recommend run over this same project. Ids are computed from the project they were proposed for, so one taken from an earlier draft will not resolve after the draft changes.
+             */
+            suggestion_id: string;
+        };
         /**
          * GenerateResponse
          * @description Rendered artifacts, as paths to content.
@@ -644,6 +706,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecommendResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_suggestion_v1_recommend_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDocument"];
                 };
             };
             /** @description Validation Error */

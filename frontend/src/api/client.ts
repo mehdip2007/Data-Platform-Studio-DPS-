@@ -16,6 +16,8 @@ import type { components } from "./openapi";
 type ValidateResponse = components["schemas"]["ValidateResponse"];
 type RecommendResponse = components["schemas"]["RecommendResponse"];
 type GenerateResponse = components["schemas"]["GenerateResponse"];
+type SuggestionModel = components["schemas"]["SuggestionModel"];
+type RejectedModel = components["schemas"]["RejectedModel"];
 type SavedVersion = components["schemas"]["SavedVersion"];
 type ProjectSummary = components["schemas"]["ProjectSummary"];
 type ProjectsResponse = components["schemas"]["ProjectsResponse"];
@@ -25,6 +27,8 @@ type VersionsResponse = components["schemas"]["VersionsResponse"];
 export type {
   ValidateResponse,
   RecommendResponse,
+  SuggestionModel,
+  RejectedModel,
   GenerateResponse,
   SavedVersion,
   ProjectSummary,
@@ -183,27 +187,47 @@ export const api = {
     return coerceIssues(raw);
   },
 
-  /** POST /v1/recommend — suggest fixes. Typed, used in increment 2. */
+  /** POST /v1/recommend — suggest fixes for a draft. Stores nothing. */
   async recommend(project: unknown): Promise<RecommendResponse> {
     return postJSON<RecommendResponse>("/v1/recommend", { project });
   },
 
-  /** POST /v1/generate — render artifacts. Typed, used in increment 2. */
+  /**
+   * POST /v1/recommend/apply — apply one suggestion, get the derived project.
+   *
+   * The draft goes with the id because the server holds no project. The change
+   * itself is computed in Python by `Suggestion.apply`, which re-runs the
+   * model's invariants; deriving it here would be a second definition of the
+   * model that does not (ADR-0015).
+   *
+   * Throws `ApiError` with code `unknown_suggestion` (404) when the id is not in
+   * a fresh run — a stale id, or one already applied. `detail.available` carries
+   * the ids that would work.
+   */
+  async applySuggestion(project: unknown, suggestionId: string): Promise<unknown> {
+    const body = await postJSON<{ project: unknown }>("/v1/recommend/apply", {
+      project,
+      suggestion_id: suggestionId,
+    });
+    return body.project;
+  },
+
+  /** POST /v1/generate — render artifacts. Gated on validation. */
   async generate(project: unknown): Promise<GenerateResponse> {
     return postJSON<GenerateResponse>("/v1/generate", { project }, 200);
   },
 
-  /** POST /v1/projects — save a project as a new version. Typed, increment 2. */
+  /** POST /v1/projects — save a project as a new version. */
   async saveProject(project: unknown): Promise<SavedVersion> {
     return postJSON<SavedVersion>("/v1/projects", { project }, 201);
   },
 
-  /** GET /v1/projects — list every stored project. Typed, increment 2. */
+  /** GET /v1/projects — list every stored project. */
   async listProjects(): Promise<ProjectsResponse> {
     return getJSON<ProjectsResponse>("/v1/projects");
   },
 
-  /** GET /v1/projects/{name} — load the latest version. Typed, increment 2. */
+  /** GET /v1/projects/{name} — load the latest version. */
   async loadProject(name: string, version?: string): Promise<{ project: unknown }> {
     const query = version ? `?version=${encodeURIComponent(version)}` : "";
     return getJSON<{ project: unknown }>(
@@ -211,14 +235,14 @@ export const api = {
     );
   },
 
-  /** GET /v1/projects/{name}/versions — version history. Typed, increment 2. */
+  /** GET /v1/projects/{name}/versions — version history, newest first. */
   async listVersions(name: string): Promise<VersionsResponse> {
     return getJSON<VersionsResponse>(
       `/v1/projects/${encodeURIComponent(name)}/versions`,
     );
   },
 
-  /** GET /v1/projects/{name}/versions/{n} — exact version. Typed, increment 2. */
+  /** GET /v1/projects/{name}/versions/{n} — the exact version. */
   async loadVersion(name: string, versionNumber: number): Promise<{ project: unknown }> {
     return getJSON<{ project: unknown }>(
       `/v1/projects/${encodeURIComponent(name)}/versions/${versionNumber}`,

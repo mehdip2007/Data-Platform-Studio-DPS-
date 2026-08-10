@@ -1,8 +1,8 @@
-# Handoff — DPS M7 increment 1 (the Wizard)
+# Handoff — DPS M7 (the Wizard)
 
 **Written:** 2026-08-10
 **Repo:** `/Users/mehdip/PycharmProjects/Data Platform Studio(DPS)`
-**Branch:** `m7-wizard` (6 commits ahead of `main`, pushed, PR #7 open)
+**Branch:** `m7-wizard` (increment 1 + increment 2, PR #7 open)
 
 Read `AGENT.md` → `HANDOFF.md` → `CLAUDE.md` first; they are current as of the last commit and this
 document does not repeat them.
@@ -11,12 +11,12 @@ document does not repeat them.
 
 ## Where things stand
 
-`make check` is **green**: 807 Python tests (unchanged — no Python touched). `make check-frontend` is
-**green**: 74 frontend tests, 94% line coverage, 91% branch coverage. `pnpm build` succeeds (62
-modules, 259 KB JS / 83 KB gzip). Both committed schemas in sync.
+M7 increment 1 is complete. **Increment 2 is complete too**: recommendations (accept/apply),
+generation (preview + download), persistence (save / load / version history), and the one API
+endpoint the increment turned out to need.
 
-M7 increment 1 is **functionally complete and pushed** (PR #7 open, awaiting merge). All code, tests,
-and docs are committed.
+Current gates: `make check` 816 Python tests; `make check-frontend` 125 frontend tests at 97% line
+and 93% branch coverage; `pnpm build` succeeds; both committed schemas in sync.
 
 ### Committed on `m7-wizard`
 
@@ -28,6 +28,9 @@ and docs are committed.
 | `75a0c78` | `feat(frontend):` project builder store and validation state |
 | `531e93c` | `feat(frontend):` guided wizard form and live validation feedback |
 | `08faef1` | `test(frontend):` full wizard test coverage, bug fixes |
+| `7a731dd` | `fix(frontend):` narrow the pnpm build grant, and say what validation does |
+| `4370557` | `docs(wizard):` ADR-0015, the apply endpoint, and increment 2's documents |
+| `34b145e` | `feat(api):` POST /v1/recommend/apply |
 
 **Untracked and deliberately left alone** (pre-existing): `.claude/`, `.github/agents|hooks|skills/`,
 `AGENT copy.md`, `claude_code_zai_env.sh`.
@@ -42,10 +45,14 @@ alternatives, and consequences are in
 [`docs/architecture/ADR/ADR-0014-frontend-stack.md`](docs/architecture/ADR/ADR-0014-frontend-stack.md).
 Don't re-derive it; read the ADR.
 
-Scope was also chosen explicitly by the user. **In:** Vite scaffold, generated API client,
-project-builder store, 5-step guided form, live validation with issue rendering, CI, Makefile targets.
-**Out, deliberately (increment 2):** recommendations, generation, persistence, schema-driven
-component settings, production build serving.
+Increment 2 needed a **second** decision, and it is the one to read before touching the accept
+loop: `/v1/recommend` hands a browser four display fields and drops the change they describe, so
+applying a suggestion had to become a server operation. See
+[`ADR-0015`](docs/architecture/ADR/ADR-0015-applying-a-suggestion.md). Its practical consequence is
+rule 6 below.
+
+Still out, deliberately: schema-driven component settings (needs an API endpoint that does not
+exist), production build serving, autosave, batch apply.
 
 Five structural rules the code encodes — breaking any of them means reopening ADR-0014, not working
 around it:
@@ -58,23 +65,36 @@ around it:
    unchanged).
 4. API response types are generated from the committed `openapi.json`, with a drift check in CI.
 5. The accessibility target is WCAG 2.1 AA, enforced statically by `eslint-plugin-jsx-a11y`.
+6. **The frontend never computes a model change.** `recommendationStore.accept` posts to
+   `/v1/recommend/apply` and hands the returned document to `projectStore.loadDocument`. A
+   TypeScript `applySuggestion` would be a second definition of the model that does not re-run
+   `Project.with_*`'s invariants (ADR-0003, ADR-0015).
 
 ---
 
 ## Next steps
 
 1. **Merge PR #7.** No rebase needed — `m7-wizard` is off the latest `main` (which has M6 merged).
-2. **Watch CI.** The frontend job runs on Node 22 + pnpm 11. The Python jobs are unchanged.
-3. **Then: M7 increment 2.** The API endpoints are built and the client is typed for all of them
-   already. Build order:
-   - Recommendations: `/v1/recommend` accept/apply UI (each `SuggestionModel` wraps a `Project.with_*`
-     derivation — applying is client-side, then re-validate)
-   - Generation: `/v1/generate` artifact preview/download (validation gate applies — disabled until
-     error-free)
-   - Persistence: `/v1/projects/...` save/load/list/version history. The two-version-numbers gotcha
-     (`version` string vs `version_number` counter) must be rendered honestly.
-   - Schema-driven component settings: needs an API endpoint exposing plugin settings schemas (does
-     not exist yet — likely the first new API surface increment 2 needs)
+2. **Watch CI.** The frontend job runs on Node 22 + pnpm 11. The Python jobs now include the nine
+   apply-endpoint tests.
+3. **Then, in rough order of value:**
+   - **Optimistic concurrency** on the API (compare-and-swap on `version_number`, `409` on
+     mismatch). Now the oldest outstanding item by some distance: it was deferred from M6 for
+     wanting a client to report conflicts to, and the Wizard is that client — it can now save, so
+     two people editing one project can now silently lose each other's work. Sketch in
+     `docs/api/future-work.md`; the contract test belongs in
+     `tests/contract/project_repository.py` so it runs against every store.
+   - **Validate on edit.** The Wizard validates on demand; ADR-0013's whole justification for the
+     body-taking API was checking a draft as it changes. The API already supports it — this is a
+     debounce and a `useEffect`, plus a decision about how noisy it should be while typing.
+   - **Schema-driven component settings.** Still blocked on an endpoint exposing plugin settings
+     schemas, which does not exist. That is a new API surface and needs its own ADR: the settings
+     schema is a plugin's, reached through `SettingsSchemaResolver`, and the shape it should take
+     over HTTP is not obvious.
+   - **Batch apply** (`suggestion_ids: [...]`). Wanted the moment a project has ten mechanical
+     gaps. Needs a partial-success response type.
+   - **Autosave.** Deliberately not done: it would fill an append-only history with keystrokes, so
+     it needs a retention decision first, not a timer.
 
 ---
 
@@ -120,6 +140,18 @@ around it:
   had `noEmit: true`. Fix: simplify to a single `tsconfig.json` with `noEmit: true` and no
   references.
 
+- **`vi.fn(() => ...)` infers zero parameters, so reading back `.mock.calls[0][0]` fails to
+  typecheck** — while `pnpm test` passes, because vitest does not typecheck. Declare the params you
+  intend to inspect: `vi.fn((_url: string, _init?: RequestInit) => ...)`. Worth knowing that
+  `pnpm test` green does not imply `make check-frontend` green; `typecheck` is a separate gate.
+
+- **An early return can swallow the thing the user most needs to read.** `SuggestionList` returned
+  its "no suggestions" empty state before rendering the stale-suggestion notice — so a stale Accept
+  that emptied the list showed "No suggestions" and no account of why the click did nothing. Caught
+  by the loop test, fixed by hoisting the notice above the early return, and pinned with a
+  regression test. Any component with both an empty state and a transient notice has this shape of
+  bug available to it.
+
 - **ESLint flat config needs `coverage/` in ignores.** After running `pnpm test:coverage`, the
   generated `coverage/` directory contains JS files that ESLint tries to lint. Fix: add `"coverage"`
   to the `ignores` array in `eslint.config.js`.
@@ -135,9 +167,18 @@ around it:
 ## Known warts
 
 - **Coverage `functions` threshold is 70%, not 80%.** React components count as one function in v8
-  coverage, but the function is "covered" by any render path. Lines (94%) and branches (91%) are the
-  meaningful metrics for a UI. The 70% threshold is a pragmatic floor for this increment; revisit at
-  increment 2 when there are more integration-style tests.
+  coverage, but the function is "covered" by any render path. Lines (97%) and branches (93%) are the
+  meaningful metrics for a UI. Functions now sits at 82%, comfortably clear, so the floor could be
+  raised — left alone rather than tuned mid-increment.
+
+- **`ReviewStep` now reads five stores and is the largest component in the app.** It is the
+  composition point for the whole loop, so that is defensible, but it is the obvious candidate to
+  split (a `ValidatePanel`, a `FixPanel`, a `PersistencePanel`) the next time something is added to
+  it.
+
+- **Accepting a suggestion costs three requests** — apply, validate, recommend — because the
+  endpoints are single-purpose. Fine on loopback. `docs/api/future-work.md` records folding the
+  post-apply report into the apply response as the compatible optimisation if it ever matters.
 
 - **The YAML preview in `ReviewStep` is a minimal serializer, not the canonical codec.** It handles
   strings, numbers, booleans, arrays, and objects — enough to show the user what their project looks

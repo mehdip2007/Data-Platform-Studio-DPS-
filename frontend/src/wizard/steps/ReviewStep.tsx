@@ -1,43 +1,127 @@
 /**
- * Step 5: review — the assembled document as YAML, plus a Validate button.
+ * Step 5: review — the assembled document, and the rest of the loop.
  *
- * The Validate button POSTs the draft to /v1/validate and renders the issues
- * below. The issue rendering is wired in Phase 6 (IssueList).
+ * Validate → read the issues → Fix (ask for suggestions) → Accept one → the
+ * issue disappears. Then Generate, then Save.
+ *
+ * Accept is the step worth understanding: it posts the draft and a suggestion
+ * id to the API and swaps the draft for the derived document that comes back.
+ * The model change is computed in Python by `Suggestion.apply`, which re-runs
+ * every invariant; computing it here would be a second definition of the model
+ * that does not (ADR-0015).
  */
 
 import { useProjectStore } from "../../state/projectStore";
 import { useValidationStore } from "../../state/validationStore";
+import { useRecommendationStore } from "../../state/recommendationStore";
+import { useGenerationStore } from "../../state/generationStore";
+import { usePersistenceStore } from "../../state/persistenceStore";
 import { IssueList } from "../../components/IssueList";
+import { SuggestionList } from "../../components/SuggestionList";
+import { ArtifactPreview } from "../../components/ArtifactPreview";
+import { VersionHistory } from "../../components/VersionHistory";
+import type { ProjectDocument } from "../../api/model";
 
 export function ReviewStep() {
   const project = useProjectStore((s) => s.project);
+  const loadDocument = useProjectStore((s) => s.loadDocument);
+
   const validate = useValidationStore((s) => s.validate);
   const report = useValidationStore((s) => s.report);
   const loading = useValidationStore((s) => s.loading);
   const error = useValidationStore((s) => s.error);
 
-  const yamlPreview = toYamlPreview(project);
+  const suggestions = useRecommendationStore((s) => s.suggestions);
+  const rejected = useRecommendationStore((s) => s.rejected);
+  const recommendSummary = useRecommendationStore((s) => s.summary);
+  const recommending = useRecommendationStore((s) => s.loading);
+  const applying = useRecommendationStore((s) => s.applying);
+  const staleId = useRecommendationStore((s) => s.staleId);
+  const recommendError = useRecommendationStore((s) => s.error);
+  const fetchSuggestions = useRecommendationStore((s) => s.fetch);
+  const accept = useRecommendationStore((s) => s.accept);
+
+  const artifacts = useGenerationStore((s) => s.artifacts);
+  const problems = useGenerationStore((s) => s.problems);
+  const generating = useGenerationStore((s) => s.loading);
+  const refusal = useGenerationStore((s) => s.refusal);
+  const generateError = useGenerationStore((s) => s.error);
+  const generate = useGenerationStore((s) => s.generate);
+
+  const projects = usePersistenceStore((s) => s.projects);
+  const versions = usePersistenceStore((s) => s.versions);
+  const selected = usePersistenceStore((s) => s.selected);
+  const historyLoading = usePersistenceStore((s) => s.loading);
+  const saving = usePersistenceStore((s) => s.saving);
+  const lastSaved = usePersistenceStore((s) => s.lastSaved);
+  const persistError = usePersistenceStore((s) => s.error);
+  const save = usePersistenceStore((s) => s.save);
+  const listProjects = usePersistenceStore((s) => s.listProjects);
+  const openVersions = usePersistenceStore((s) => s.openVersions);
+  const load = usePersistenceStore((s) => s.load);
+
+  const named = project.name.trim() !== "";
+  const hasErrors = report !== null && !report.valid;
+
+  /** Apply a suggestion, then re-validate so the user sees the issue go. */
+  const onAccept = async (suggestionId: string) => {
+    let derived: ProjectDocument | null = null;
+    await accept(project, suggestionId, (doc) => {
+      derived = doc;
+      loadDocument(doc);
+    });
+    if (derived !== null) {
+      await validate(derived);
+      await fetchSuggestions(derived);
+    }
+  };
 
   return (
     <div className="step">
-      <h2>Review &amp; Validate</h2>
+      <h2>Review</h2>
       <p className="step__help">
-        This is the project document DPS will receive. Click Validate to check it against
-        the compatibility rules. Every issue will explain what is wrong, why it matters,
-        and what to do about it.
+        This is the project document DPS will receive. Validate it, accept any fixes it
+        suggests, then generate the deployment artifacts or save a version.
       </p>
 
       <pre className="yaml-preview" aria-label="Project document preview">
-        {yamlPreview}
+        {toYamlPreview(project)}
       </pre>
 
-      <button
-        type="button"
-        onClick={() => validate(project)}
-        disabled={loading || project.name.trim() === ""}
-      >
-        {loading ? "Validating…" : "Validate"}
-      </button>
+      <div className="step__actions">
+        <button type="button" onClick={() => validate(project)} disabled={loading || !named}>
+          {loading ? "Validating…" : "Validate"}
+        </button>
+        <button
+          type="button"
+          onClick={() => fetchSuggestions(project)}
+          disabled={recommending || !named}
+        >
+          {recommending ? "Looking for fixes…" : "Suggest fixes"}
+        </button>
+        <button
+          type="button"
+          onClick={() => generate(project)}
+          disabled={generating || !named || hasErrors}
+          title={
+            hasErrors
+              ? "Generation is blocked while the project has errors — broken output is worse than no output."
+              : undefined
+          }
+        >
+          {generating ? "Generating…" : "Generate"}
+        </button>
+        <button type="button" onClick={() => save(project)} disabled={saving || !named}>
+          {saving ? "Saving…" : "Save version"}
+        </button>
+      </div>
+
+      {hasErrors ? (
+        <p className="step__gate">
+          Generate is disabled while there are errors. Generation is gated on validation —
+          artifacts built from a broken architecture would be worse than none.
+        </p>
+      ) : null}
 
       {error ? (
         <div className="validation-error" role="alert">
@@ -53,6 +137,62 @@ export function ReviewStep() {
           <IssueList issues={report.issues} />
         </div>
       ) : null}
+
+      {recommendError ? (
+        <div className="validation-error" role="alert">
+          <strong>Could not fetch suggestions:</strong> {recommendError.message}
+        </div>
+      ) : null}
+
+      {recommendSummary || suggestions.length > 0 || staleId ? (
+        <section aria-label="Suggested fixes">
+          <h3>Suggested fixes</h3>
+          <SuggestionList
+            suggestions={suggestions}
+            rejected={rejected}
+            summary={recommendSummary}
+            applying={applying}
+            staleId={staleId}
+            onAccept={(id) => void onAccept(id)}
+          />
+        </section>
+      ) : null}
+
+      {generateError ? (
+        <div className="validation-error" role="alert">
+          <strong>Could not generate:</strong> {generateError.message}
+        </div>
+      ) : null}
+
+      <ArtifactPreview artifacts={artifacts} problems={problems} refusal={refusal} />
+
+      {lastSaved ? (
+        <p className="save-result" role="status">
+          Saved <strong>{lastSaved.name}</strong> as version #{lastSaved.version_number} (
+          {lastSaved.version}).
+        </p>
+      ) : null}
+
+      {persistError ? (
+        <div className="validation-error" role="alert">
+          <strong>Store unavailable:</strong> {persistError.message}
+        </div>
+      ) : null}
+
+      <section aria-label="Saved projects">
+        <h3>Saved projects</h3>
+        <button type="button" onClick={() => listProjects()} disabled={historyLoading}>
+          {historyLoading ? "Loading…" : "Refresh list"}
+        </button>
+        <VersionHistory
+          projects={projects}
+          versions={versions}
+          selected={selected}
+          loading={historyLoading}
+          onOpen={(name) => void openVersions(name)}
+          onLoad={(name, versionNumber) => void load(name, versionNumber, loadDocument)}
+        />
+      </section>
     </div>
   );
 }
