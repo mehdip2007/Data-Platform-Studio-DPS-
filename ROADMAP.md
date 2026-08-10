@@ -286,10 +286,41 @@ The core interaction: design (guided form) → validate → read the remedy → 
   validation on edit is increment 2 - the API already supports it (it takes the draft in the body
   and stores nothing), so this is a UI choice, not an architectural limit
 
-### Increment 2 - the rest of the loop (next)
+### Increment 2 - the rest of the loop (in progress)
 
-Recommendations (accept/apply UI), generation (artifact preview), and persistence (save, load,
-version history). The endpoints are built and the client is typed for them already.
+Recommendations (accept/apply), generation (artifact preview and download), and persistence (save,
+load, version history).
+
+Building it found that the loop could not be closed as planned. `/v1/recommend` returns a
+suggestion as four *display* fields - id, rule, summary, components - and the change it describes
+is not among them. The concrete `Suggestion` classes carry it server-side (`AddConnection` has a
+`Connection`; `UpdateComponentTechnology` has a component id and a technology), but the API
+flattened it away, so a browser given a suggestion had nothing to apply. ADR-0013's claim that
+"applying is a client-side operation" was wrong about that.
+
+So this increment adds one API endpoint before the UI work:
+
+```
+POST /v1/recommend/apply   { project, suggestion_id } -> { project: <derived> }
+```
+
+Stateless like the rest of that surface. The server rebuilds the suggestion set from the submitted
+draft, resolves the id against it, applies it with the real `Suggestion.apply`, and returns the
+result - so model derivation stays in one language (ADR-0003) and the id cannot name a change the
+recommender would not have proposed for exactly this draft. See
+[ADR-0015](docs/architecture/ADR/ADR-0015-applying-a-suggestion.md).
+
+Scope:
+
+- `POST /v1/recommend/apply`, with `unknown_suggestion` as a 404 for a stale or already-applied id
+- Three more frontend stores, one per answer the API gives: recommendations, generation,
+  persistence. None of them holds the draft; only `projectStore` does
+- Accept a suggestion, watch the issue disappear; preview and download generated artifacts; save,
+  load, and browse version history with both version numbers shown honestly
+
+Deferred: batch apply (needs a partial-success response shape), autosave (would fill an append-only
+history with keystrokes), and schema-driven component settings (needs an endpoint exposing plugin
+settings schemas, which does not exist).
 
 ## Deferred, with a reason
 

@@ -12,7 +12,7 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M7 - Wizard (guided UI for beginners); M6 (Backend) is complete |
+| **Current phase** | M7 - Wizard (increment 1 done, increment 2 in progress); M6 (Backend) is complete |
 | **Last completed** | M6 - persistence and the HTTP API |
 | **Known technical debt** | None |
 
@@ -218,6 +218,29 @@ A task is done when `make check` passes **and** the documentation obligations ar
 See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-documentation-strategy.md).
 
 ---
+
+## In progress: M7 increment 2 - the rest of the loop
+
+Recommendations, generation and persistence in the Wizard, plus **one API endpoint** the increment
+turned out to need.
+
+`/v1/recommend` returns a suggestion as four display fields and drops the change it describes, so a
+browser had a sentence and no way to act on it. ADR-0013's "applying is a client-side operation"
+was wrong. The fix is `POST /v1/recommend/apply` - stateless like the rest of that surface, taking
+`{project, suggestion_id}` and returning the derived document, computed by the real
+`Suggestion.apply`. See [ADR-0015](docs/architecture/ADR/ADR-0015-applying-a-suggestion.md).
+
+Three rules this increment adds:
+
+1. **The frontend never computes a model change.** `recommendationStore.accept(id)` posts to the
+   API and hands the returned document to `projectStore.replace()`. A TypeScript `applySuggestion`
+   would be a second definition of the model (ADR-0003) that does not re-run `Project.with_*`'s
+   invariants.
+2. **The apply endpoint rebuilds the suggestion set from the submitted draft.** It never trusts an
+   id as a capability - the id is resolved against a set just computed from the caller's own
+   document.
+3. **`unknown_suggestion` (404) is normal, not exceptional.** A stale id and a double-apply both
+   land there. Clients refresh in place from `detail.available` rather than surfacing an error.
 
 ## Open items carried forward
 

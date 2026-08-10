@@ -22,6 +22,7 @@ outlives a single release, it needs an ADR.
 | [0012](ADR-0012-project-persistence.md) | Project persistence: document store, append-only versioning, the ProjectRepository port | Accepted | M6 |
 | [0013](ADR-0013-http-api.md) | The HTTP API: stateless operations over a submitted project, persistence as its own surface | Accepted | M6 |
 | [0014](ADR-0014-frontend-stack.md) | The frontend stack: Vite, React and TypeScript | Accepted | M7 |
+| [0015](ADR-0015-applying-a-suggestion.md) | Applying a suggestion is a server operation | Accepted | M7 |
 
 ## Writing one
 

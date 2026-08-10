@@ -98,6 +98,22 @@ happened. That is a different kind of endpoint - long-lived, stateful, and with 
 "Tell me when this project changes." Cheap to describe, and it drags in delivery guarantees, retries
 and a queue. Not before there is a second system that wants to know.
 
+### Applying several suggestions at once
+
+`suggestion_ids: [...]` on `/v1/recommend/apply`, applied in order, each against the result of the
+last, stopping at the first that no longer applies. Wanted the moment a project has ten mechanical
+gaps and a user is clicking Accept ten times.
+
+Deferred until a client asks, because "stopping at the first that no longer applies" is a
+partial-success shape that needs its own response type - which of the ids were applied, which was
+refused, and what the project looks like now.
+
+### Returning the post-apply report
+
+`/v1/recommend/apply` returns the derived project; a client that wants the new issue list calls
+`/v1/validate` next. Folding the report into the apply response would save a round trip and is
+compatible to add. Worth measuring before adding - on loopback the second call is close to free.
+
 ### API keys for CI
 
 Narrower than full authentication and genuinely useful earlier: a CI job that validates a project on
@@ -110,6 +126,7 @@ still an ADR.
   what they need.
 - **Server-side draft storage.** A "scratch project" is a draft store with extra steps, and the
   stateless operations exist precisely so drafts can stay in the client.
-- **Applying suggestions server-side.** The server does not hold the draft.
+- **Applying suggestions without sending the draft.** The server does not hold one.
+  `/v1/recommend/apply` takes the draft in the body like every other operation (ADR-0015).
 - **`/v2` for its own sake.** The prefix exists so a breaking change is *possible*, not so one is
   planned.

@@ -42,7 +42,7 @@ server" also have genuinely different reasons to change.
 
 ```
 routes/
-├── operations.py    POST /v1/validate, /v1/recommend, /v1/generate
+├── operations.py    POST /v1/validate, /v1/recommend, /v1/recommend/apply, /v1/generate
 └── projects.py      the /v1/projects CRUD
 ```
 

@@ -21,7 +21,7 @@ There are two surfaces, and they do not know about each other.
 
 | | | |
 |---|---|---|
-| **Operations** | `/v1/validate`, `/v1/recommend`, `/v1/generate` | take a project **in the body**, store nothing |
+| **Operations** | `/v1/validate`, `/v1/recommend`, `/v1/recommend/apply`, `/v1/generate` | take a project **in the body**, store nothing |
 | **Persistence** | `/v1/projects/...` | save, list and load versions |
 
 Validation does not read the store. Saving does not validate. You can validate a project that has

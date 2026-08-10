@@ -56,8 +56,22 @@ production is a later decision.
 ```
 src/state/
 ├── projectStore.ts        the draft project document (the thing being built)
-└── validationStore.ts     the validation report + loading state
+├── validationStore.ts     the validation report + loading state
+├── recommendationStore.ts the suggestions, and accepting one
+├── generationStore.ts     the rendered artifacts
+└── persistenceStore.ts    saved versions, and the project list
 ```
+
+The last three arrived with increment 2 and follow the same rule as the first two: each holds one
+answer the API gave about the draft, none of them holds the draft. Only `projectStore` does, and it
+is the only one a step writes to directly.
+
+`recommendationStore.accept(id)` is the one that would be tempting to get wrong. It does **not**
+mutate the draft itself — it posts the draft and the id to `/v1/recommend/apply`, receives a
+derived document, and hands that to `projectStore.replace()`. The model derivation happens in
+Python, once, with the invariants `Project.with_*` enforces (ADR-0015). A TypeScript
+`applySuggestion` would be a second definition of the model, which is what ADR-0003 exists to
+prevent.
 
 `projectStore` holds the draft in the shape of the canonical document — `components[]`,
 `connections[]`, `environments[]`, and the top-level metadata. It is a Zustand store with the

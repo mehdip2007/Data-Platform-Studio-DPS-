@@ -7,7 +7,7 @@ Two surfaces that do not know about each other:
 
 | | | |
 |---|---|---|
-| **Operations** | `/v1/validate`, `/v1/recommend`, `/v1/generate` | a project **in the body**, nothing stored |
+| **Operations** | `/v1/validate`, `/v1/recommend`, `/v1/recommend/apply`, `/v1/generate` | a project **in the body**, nothing stored |
 | **Persistence** | `/v1/projects/...` | save, list, load, delete |
 
 Validation does not read the store, and saving does not validate. That is deliberate: a user

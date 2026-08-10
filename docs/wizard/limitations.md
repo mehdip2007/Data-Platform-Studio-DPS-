@@ -1,29 +1,53 @@
 # Wizard - Limitations
 
-What the Wizard deliberately does not do in increment 1, and why. Read this before assuming
-something is broken — most of what is "missing" is deferred with a reason.
+What the Wizard deliberately does not do, and why. Read this before assuming something is broken —
+most of what is "missing" is deferred with a reason.
 
-## No generation (M7 increment 2)
+## Applying a fix costs a round trip
 
-The Wizard can design and validate an architecture, but it cannot generate Docker Compose from it
-yet. `/v1/generate` is built and the client is typed, but the UI for showing artifacts is the next
-increment. To generate today, use the CLI: `dps generate project.yaml -o out/`.
+**Accept** posts the draft and the suggestion id to `/v1/recommend/apply` and waits for the derived
+project. It does not edit the draft locally and reconcile later.
 
-## No persistence (M7 increment 2)
+That is the point rather than a shortcut: the derivation runs once, in Python, with the invariants
+`Project.with_*` enforces. A TypeScript copy would be a second definition of the model (ADR-0003)
+and would not re-run those invariants. On loopback the round trip is a few milliseconds.
 
-A draft lives in the browser. Closing the tab loses it. There is no save, load, or version history
-UI — the persistence endpoints (`/v1/projects/...`) are typed in the client but not wired to any
-view. The user can still save a project by copying the YAML preview from the Review step into a
-file and running `dps projects save`, but the Wizard does not do that for them yet.
+Two consequences that read as bugs and are not (ADR-0015):
 
-This is deliberate: the operations surface (validate, recommend, generate) and the persistence
-surface (save, load) are separate concerns (ADR-0013), and increment 1 is the operations half.
+- **A suggestion accepted after an unrelated edit may 404.** Ids are computed from the project they
+  were proposed for. The Wizard refreshes the list in place when this happens rather than showing
+  the error.
+- **Accepting the same suggestion twice fails the second time.** The first apply closed the gap, so
+  it is no longer proposed.
 
-## No recommendations (M7 increment 2)
+## One suggestion at a time
 
-The Review step shows validation issues but does not offer one-click fixes. `/v1/recommend` is
-built and typed, but the accept/apply UI is the next increment. The remedy text on each issue card
-still tells the user what to do — they just apply it by hand.
+There is no "accept all". Ten mechanical gaps means ten clicks, each with its own round trip and
+re-validation. Batch application needs a partial-success response shape the API does not have yet;
+it is in [the API's future work](../api/future-work.md).
+
+## Generated artifacts are previewed and downloaded, not written
+
+`/v1/generate` returns artifacts in the response body, and the browser cannot write to a chosen
+directory. The Wizard shows them and offers a download. To write a tree onto disk, use the CLI:
+`dps generate project.yaml -o out/`.
+
+## Saving is append-only, and two clients can still clobber each other's edits
+
+Every save appends a version (ADR-0012). The Wizard shows both numbers — the author's `version`
+string and the repository's `version_number` — because they are not the same thing and the first is
+not unique.
+
+What it cannot do is tell you someone else saved while you were editing. The API has no
+compare-and-swap yet, so two people editing one project both succeed and the later save does not
+contain the earlier one's change. Optimistic concurrency is the oldest outstanding item on the API
+side.
+
+## A draft still lives only in the browser
+
+Persistence is now wired, but nothing autosaves. Closing the tab before pressing Save loses the
+draft. Autosave would fill an append-only history with keystrokes, so it needs a decision, not just
+a timer.
 
 ## No schema-driven component settings
 

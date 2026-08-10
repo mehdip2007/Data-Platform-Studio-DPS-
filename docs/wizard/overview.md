@@ -41,13 +41,33 @@ with no CORS configuration. See [ADR-0014](../architecture/ADR/ADR-0014-frontend
 ## The guided loop
 
 ```
-Project Meta  →  Components  →  Connections  →  Environments  →  Review & Validate
+Project Meta  →  Components  →  Connections  →  Environments  →  Review
+                                                                   │
+                              ┌────────────────────────────────────┤
+                              ▼                                    ▼
+                     Validate ──► issues            Fix ──► Generate ──► Save
+                        ▲            │                        artifacts   versions
+                        └── accept ──┘
 ```
 
-Each step edits one slice of the project document. The Review step shows the assembled document
-as YAML and offers a **Validate** button that POSTs the draft to `/v1/validate` and renders the
-issues below — each as four separate fields (rule, severity, message, remedy), because teaching
-is a product function and the user is here to learn.
+Each step edits one slice of the project document. The Review step assembles it and is where the
+rest of the loop happens.
+
+**Validate** POSTs the draft to `/v1/validate` and renders the issues — each as four separate
+fields (rule, severity, message, remedy), because teaching is a product function and the user is
+here to learn.
+
+**Fix** asks `/v1/recommend` what would address those issues, and **Accept** posts the draft plus
+one suggestion id to `/v1/recommend/apply`, which returns the derived project. The Wizard swaps its
+draft for it and re-validates, so the user watches the issue they just read disappear. The
+derivation runs in Python — the browser never computes a model change (ADR-0015).
+
+**Generate** POSTs to `/v1/generate` and previews the rendered `docker-compose.yml`. It is disabled
+while the project has validation errors, because generation is gated (ADR-0011) and a greyed-out
+button that says why teaches more than a 422 does.
+
+**Save** POSTs to `/v1/projects`, and the version history lists what was saved and when. Two
+numbers are shown side by side and they are not the same number — see below.
 
 ## What the user sees
 

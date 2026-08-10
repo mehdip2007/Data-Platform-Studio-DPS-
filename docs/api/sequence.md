@@ -62,6 +62,40 @@ in a worker thread rather than parking the event loop for its duration.
 the issues, then verifies each suggestion by applying it to a *derived* project and re-validating.
 The derived projects are discarded; the submitted one is immutable and untouched (ADR-0003).
 
+## `POST /v1/recommend/apply` - accepting one
+
+```
+client                          handler (def)                    Recommender
+  |                                   |                               |
+  |-- {project, suggestion_id} ------>|                               |
+  |                                   |                               |
+  |                     project_from_document(...)                    |
+  |                                   |                               |
+  |                                   |-- validate + recommend ------>|   rebuild the set
+  |                                   |<--------- report -------------|   from THIS draft
+  |                                   |                               |
+  |                          report.by_id(suggestion_id)              |
+  |                                   |                               |
+  |                                   |  None? -> 404 unknown_suggestion,
+  |                                   |           detail.available = current ids.  STOP.
+  |                                   |                               |
+  |                          suggestion.apply(project)                |   one Project.with_*
+  |                                   |                               |
+  |<---- 200 {project: <derived>} ----|                               |
+```
+
+The suggestion set is **rebuilt from the submitted draft** rather than trusted from the client.
+That is what makes the id safe to accept: it is resolved against a set the server just computed
+from the caller's own document, so it cannot name a change the recommender would not have proposed
+for exactly this project. There is no token to forge and no state to desynchronise.
+
+Nothing is stored, here either. The client swaps its draft for the returned document and calls
+`/v1/validate` to see what changed.
+
+Note the two 404s that look like bugs and are not (ADR-0015): an id from an earlier draft no longer
+resolves, and applying the same suggestion twice fails the second time - the first apply closed the
+gap, so the second run does not propose it.
+
 ## `POST /v1/projects` - a save
 
 ```
