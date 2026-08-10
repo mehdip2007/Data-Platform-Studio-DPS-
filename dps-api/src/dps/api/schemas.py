@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from dps.validation.report import ValidationReport
 
 __all__ = [
+    "ApplyRequest",
     "GenerateResponse",
     "IssueModel",
     "ProjectDocument",
@@ -56,6 +57,23 @@ class ProjectDocument(BaseModel):
     """A project on its way out, in exactly the form it can be sent back in."""
 
     project: dict[str, Any] = Field(description=_DOCUMENT_DESCRIPTION)
+
+
+class ApplyRequest(BaseModel):
+    """The body of ``POST /v1/recommend/apply``.
+
+    Both fields are required, and the draft is one of them: the server holds no project, so
+    applying a suggestion means sending back the thing it should be applied to (ADR-0015).
+    """
+
+    project: dict[str, Any] = Field(description=_DOCUMENT_DESCRIPTION)
+    suggestion_id: str = Field(
+        description=(
+            "The id of a suggestion from a /v1/recommend run over this same project. Ids are "
+            "computed from the project they were proposed for, so one taken from an earlier "
+            "draft will not resolve after the draft changes."
+        )
+    )
 
 
 class IssueModel(BaseModel):

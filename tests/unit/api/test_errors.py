@@ -116,6 +116,7 @@ class TestTheAppFactory:
         assert set(paths) == {
             "/v1/validate",
             "/v1/recommend",
+            "/v1/recommend/apply",
             "/v1/generate",
             "/v1/projects",
             "/v1/projects/{name}",

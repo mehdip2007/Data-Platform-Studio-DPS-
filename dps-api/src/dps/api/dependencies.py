@@ -14,12 +14,13 @@ one for a CLI, which is why the two composition roots differ rather than sharing
 
 from __future__ import annotations
 
-from typing import Annotated
+from dataclasses import dataclass
+from typing import Annotated, Any
 
 from fastapi import Depends, Request
 
 from dps.api.errors import ApiError
-from dps.api.schemas import ProjectRequest
+from dps.api.schemas import ApplyRequest, ProjectRequest
 from dps.core.errors import DpsError
 
 # Runtime imports, not TYPE_CHECKING ones: FastAPI resolves an endpoint's annotations when the
@@ -32,6 +33,8 @@ from dps.recommendation import Recommender
 from dps.validation import Validator
 
 __all__ = [
+    "ApplyBody",
+    "ApplyCommand",
     "GeneratorDep",
     "ProjectBody",
     "RecommenderDep",
@@ -40,20 +43,16 @@ __all__ = [
 ]
 
 
-def project_from_body(body: ProjectRequest) -> Project:
-    """Turn the submitted document into a ``Project``, or fail with a 422.
-
-    This is a dependency rather than a call inside each handler so that handlers genuinely catch
-    nothing: the one place a malformed document is caught is here, and a route that forgets to
-    handle it cannot exist.
+def _project_or_422(document: dict[str, Any]) -> Project:
+    """Decode a submitted document, or fail with a 422.
 
     Raises:
-        ApiError: 422, when the body is not a project document. ``DpsError`` covers decode and
-            schema problems; ``ValueError`` covers the ``ValidationError`` pydantic raises for a
-            document that parses but is not a valid model.
+        ApiError: 422, when the document is not a project. ``DpsError`` covers decode and schema
+            problems; ``ValueError`` covers the ``ValidationError`` pydantic raises for a document
+            that parses but is not a valid model.
     """
     try:
-        return project_from_document(body.project)
+        return project_from_document(document)
     except (DpsError, ValueError) as exc:
         raise ApiError(
             422,
@@ -61,6 +60,40 @@ def project_from_body(body: ProjectRequest) -> Project:
             f"The submitted document is not a valid project:\n{exc}",
             {"cause": type(exc).__name__},
         ) from exc
+
+
+def project_from_body(body: ProjectRequest) -> Project:
+    """Turn the submitted document into a ``Project``, or fail with a 422.
+
+    This is a dependency rather than a call inside each handler so that handlers genuinely catch
+    nothing: the one place a malformed document is caught is here, and a route that forgets to
+    handle it cannot exist.
+    """
+    return _project_or_422(body.project)
+
+
+@dataclass(frozen=True, slots=True)
+class ApplyCommand:
+    """A decoded ``POST /v1/recommend/apply`` body.
+
+    Two values rather than one, so the route can stay a dependency away from catching anything.
+
+    Attributes:
+        project: The draft to apply the suggestion to. The server holds none of its own.
+        suggestion_id: Which suggestion to apply, resolved against a set the server recomputes
+            from ``project`` - never trusted as a capability (ADR-0015).
+    """
+
+    project: Project
+    suggestion_id: str
+
+
+def apply_from_body(body: ApplyRequest) -> ApplyCommand:
+    """Decode an apply request, or fail with a 422."""
+    return ApplyCommand(
+        project=_project_or_422(body.project),
+        suggestion_id=body.suggestion_id,
+    )
 
 
 def get_repository(request: Request) -> ProjectRepository:
@@ -102,6 +135,7 @@ def get_generator(request: Request) -> Generator:
 
 
 ProjectBody = Annotated[Project, Depends(project_from_body)]
+ApplyBody = Annotated[ApplyCommand, Depends(apply_from_body)]
 RepositoryDep = Annotated[ProjectRepository, Depends(get_repository)]
 ValidatorDep = Annotated[Validator, Depends(get_validator)]
 RecommenderDep = Annotated[Recommender, Depends(get_recommender)]
