@@ -12,8 +12,8 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M6 - Backend (increment 1 done, HTTP API in progress) |
-| **Last completed** | M6 increment 1 - persistence and versioning |
+| **Current phase** | M6 - Backend complete (persistence + HTTP API); next is M7 (Wizard) |
+| **Last completed** | M6 increment 2 - the HTTP API |
 | **Known technical debt** | None |
 
 ### Completed modules
@@ -55,8 +55,9 @@ updated at the end of every milestone and is the fastest way to recover context.
   block generation, no bypass). The postgres reference template is the exemplar.
   `StackCategory.DATA_QUALITY` was added in M2's prep (ADR-0007).
   See ADR-0011.
-- 🔄 **Backend** (M6, increment 1 of 2) - `dps-backend`, depending on `dps-core` only. Projects are
-  persisted as a **document store**: each version is the canonical JSON document the codec already
+- ✅ **Backend** (M6) - persistence and the HTTP API, in two increments.
+  **Increment 1 - persistence** (`dps-backend`, depending on `dps-core` only): projects are
+  persisted as a **document store** - each version is the canonical JSON document the codec already
   writes to a file, in one JSONB column. No components table, no connections table - a second
   mapping would be the second representation of one fact that ADR-0003 rejects. Storage is
   append-only, so rollback is "load version N, save it" rather than a destructive operation.
@@ -66,8 +67,19 @@ updated at the end of every milestone and is the fastest way to recover context.
   `load(name, version)` takes the newest match, `load_version(name, n)` is the exact address that
   rollback needs. `dps projects save|list|versions|load|delete`. Column types are dialect-portable
   so the one behavioural contract runs against SQLite in-process as well as PostgreSQL in CI.
-  See ADR-0012. **The FastAPI HTTP server is increment 2**, designed in ADR-0013 and documented in
-  `docs/api/`; check whether `dps-api/` exists before telling anyone it is built.
+  See ADR-0012.
+  **Increment 2 - the HTTP API** (`dps-api`, depending on `dps-core`, `dps-plugin-sdk`,
+  `dps-validation`, `dps-recommendation`, `dps-generation` and `dps-backend`): FastAPI over the
+  `ProjectRepository` and the three engines, in `dps-api/` - deliberately not folded into
+  `dps-backend`, which would make FastAPI a transitive dependency of everything that talks to the
+  database. Two surfaces that do not know about each other: `/v1/validate`, `/v1/recommend`,
+  `/v1/generate` take a project **in the body** and store nothing (a draft in a browser is exactly
+  what a user wants checked); `/v1/projects/...` saves, lists, loads and deletes and does not
+  validate (work in progress is exactly what someone wants to store). The wire format is the
+  canonical document - no API-specific project type (ADR-0003). One error body shape for every
+  non-2xx, forwarding the message the core already wrote. `dps serve` binds loopback by default.
+  A committed OpenAPI schema with a drift check, like the project-model schema. 807 tests, 98%
+  coverage, enforced per package. See ADR-0013 and `docs/api/`.
 
 ### Not yet built
 
@@ -178,37 +190,18 @@ See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-docume
 
 ---
 
-## In progress: M6 increment 2 - the HTTP API
+## Open items carried forward from M6
 
-`dps-api`, the eighth distribution: FastAPI over the `ProjectRepository` and the three engines. The
-repository is already async, so there is no bridge on that path; the work is in the HTTP shape -
-status codes, error bodies, what a `ProjectNotFoundError` looks like as a 404 - not in the data
-access.
+M6 is complete (persistence + HTTP API). Three things were deferred with reasons and remain the
+oldest outstanding work:
 
-**The question increment 1 left open is answered.** validate/recommend/generate take a project **in
-the request body** and store nothing; persistence is a separate surface that does not validate.
-Recorded in [ADR-0013](docs/architecture/ADR/ADR-0013-http-api.md).
+- **Optimistic concurrency** (compare-and-swap on `version_number`). Now waiting on nothing but
+  scope - it was deferred from increment 1 for wanting a client to report conflicts to, and this
+  increment is that client. Sketch in `docs/api/future-work.md`; the contract test belongs in
+  `tests/contract/project_repository.py` so it runs against every store.
+- **A health endpoint.** M9 (deployment) is its consumer.
+- **Authentication.** DPS has no user model anywhere, so adding auth means inventing one - an ADR
+  of its own and probably a milestone of its own.
 
-The reasoning, because it will come up again: a user halfway through the Wizard has a draft that
-exists nowhere but their browser, and that draft is what they want checked. Operations addressing
-only stored projects cannot express a draft - they force a save before a question, which either
-fills an append-only history with keystrokes or invents a scratch store. Stored-project variants
-remain a strict addition later, if a client shows the re-upload is actually costing something.
-
-Three rules this increment adds, worth knowing before touching `dps-api`:
-
-1. **`routes/operations.py` must not import the repository, and `routes/projects.py` must not
-   import a `Validator`.** The separation of the two surfaces is structural on purpose. If those
-   modules need each other, ADR-0013 is being reopened.
-2. **The wire format is the canonical document.** No API-specific project type, under ADR-0003.
-3. **Handlers catch nothing.** A `DpsError` propagates to an app-level exception handler, which
-   forwards the message the core already wrote. Per-route `try`/`except` is six chances to forget
-   it in the seventh, and a forgotten one is a 500 with a stack trace.
-
-Deferred with reasons: optimistic concurrency (compare-and-swap on `version_number`) - still
-waiting, now on nothing but scope, and it is the oldest outstanding item; a health endpoint - M9 is
-its consumer; authentication - DPS has no user model anywhere, so adding auth means inventing one,
-which is an ADR of its own and probably a milestone of its own.
-
-**Until that lands, this server must not face a network you do not control.** `dps serve` binds
-loopback by default for that reason.
+**Until authentication lands, this server must not face a network you do not control.** `dps serve`
+binds loopback by default for that reason.

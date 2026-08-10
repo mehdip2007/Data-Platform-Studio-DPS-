@@ -84,8 +84,8 @@ applied honestly in both directions.
 ## Errors become responses in one place
 
 ```python
-@app.exception_handler(ProjectNotFoundError)
-@app.exception_handler(DpsError)
+app.add_exception_handler(ProjectNotFoundError, ...)
+app.add_exception_handler(DpsError, ...)
 ```
 
 Route handlers do not catch `DpsError`. They let it propagate to a registered exception handler
@@ -95,8 +95,13 @@ Doing this per route would mean the same `try`/`except` in six places and a seve
 forgot it - and a forgotten one returns a `500` with a stack trace, which is both a worse answer
 and an information leak.
 
-`ProjectNotFoundError` derives from `LookupError` as well as `DpsError`, so the handler
-registration order matters: the more specific type is registered first.
+`ProjectNotFoundError` is both a `DpsError` and a `LookupError`, so two of the registered handlers
+could match it. Resolution is by the exception's **MRO**, not by registration order: Starlette
+walks `type(exc).__mro__` and takes the first registered match, so the specific handler wins
+wherever it is registered.
+
+The one thing that *does* catch is `project_from_body`, and it is a dependency rather than a call
+inside each handler - so a route that forgets to handle a malformed document cannot exist.
 
 ## Dependency injection, and the test seam
 

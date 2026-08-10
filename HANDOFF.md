@@ -6,12 +6,14 @@ See `AGENT.md` for the durable project constitution; this file is the fast-movin
 ## Current progress
 
 Milestones **M1-M5 are complete and merged to `main`** (PRs #1-#4), as is **M6's first increment -
-persistence and versioning** (PR #5). **M6's second increment - the HTTP API - is in progress**:
-designed in ADR-0013 and documented in `docs/api/`, with the code still to come.
+persistence and versioning** (PR #5). **M6's second increment - the HTTP API - is complete in the
+working tree** (`m6-api` branch): `dps-api` package, endpoint + serve tests, `dps serve`, and a
+committed OpenAPI schema. ADR-0013 and `docs/api/` are committed; the code is committed in three
+follow-up commits and awaiting push + PR.
 
-Seven distributions live in one uv workspace under the `dps` namespace package: `dps-core`,
+Eight distributions live in one uv workspace under the `dps` namespace package: `dps-core`,
 `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-generation`, `dps-backend`,
-`dps-cli`. `dps-api` will be the eighth.
+`dps-api`, `dps-cli`.
 
 - **M1 - Core**: the immutable Canonical Project Model, its YAML/JSON codec, JSON Schema, and
   migrations. `core/` never imports outward (ADR-0001); technologies are opaque plugin ids the
@@ -33,6 +35,12 @@ Seven distributions live in one uv workspace under the `dps` namespace package: 
   connections table. Append-only, so rollback is "load version N, save it". `ProjectRepository` in
   `dps.core.ports.projects` is the core's first **async** port. `dps projects
   save|list|versions|load|delete`. See ADR-0012 and `docs/backend/overview.md`.
+- **M6 increment 2 - HTTP API**: `dps-api`, FastAPI over the `ProjectRepository` and the three
+  engines. Two surfaces that do not know about each other: operations (`/v1/validate`,
+  `/v1/recommend`, `/v1/generate`) take a project in the body and store nothing; persistence
+  (`/v1/projects/...`) saves and does not validate. The wire format is the canonical document - no
+  API-specific project type. One error body shape for every non-2xx. `dps serve` binds loopback by
+  default. Committed OpenAPI schema with a drift check. See ADR-0013 and `docs/api/`.
 
 ## Completed subtasks (previous session)
 
@@ -58,31 +66,19 @@ Seven distributions live in one uv workspace under the `dps` namespace package: 
 
 ## Next steps
 
-**M6 increment 2 - the FastAPI HTTP server**, as `dps-api`. The design is settled and written down;
-what remains is the code and its tests.
+1. **Push `m6-api` and open a PR against `main`.** `main` already has M5 and M6 increment 1, so the
+   diff is increment 2 only. No rebase needed.
+2. **Watch CI.** It runs a `postgres:16` service, so the 27 locally-skipped integration tests
+   actually execute. Nothing in this increment touches the repository, so they should stay green.
+3. **Then: optimistic concurrency** - compare-and-swap on `version_number`. It is the oldest
+   outstanding item; it was deferred from increment 1 for wanting a client to report conflicts to,
+   and that reason expires the moment this lands. Sketch in `docs/api/future-work.md`; the contract
+   test belongs in `tests/contract/project_repository.py` so it runs against every store.
 
-The shape (ADR-0013): validate/recommend/generate take a project **in the body** and store nothing;
-`/v1/projects/...` is a separate surface that does not validate. The wire format is the canonical
-document, not an API type. Handlers catch nothing - a `DpsError` propagates to an app-level
-exception handler that forwards the message the core already wrote.
-
-Build order that keeps `make check` green throughout:
-
-1. `dps-api` package skeleton and workspace wiring (`pyproject.toml` members / sources / mypy path
-   and files / ruff src / coverage source), plus the `Makefile` per-package coverage loop
-2. Response models and the exception handlers - the error body is what every route depends on
-3. `routes/operations.py`, then `routes/projects.py`
-4. `create_app`, then `dps serve`
-5. `docs/reference/openapi.json` generated and committed, with its drift check wired into
-   `make schema` / `make check`
-
-Explicitly **out of scope**, chosen deliberately: optimistic concurrency, a health endpoint, and
-authentication. The last of those means **this server must not face a network you do not control**;
-`dps serve` binds loopback by default because of it.
-
-Optimistic concurrency is now the oldest outstanding item - it was deferred from increment 1 for
-wanting a client to report conflicts to, and that reason expires the moment this increment lands.
-It is the first thing to pick up afterwards.
+Explicitly still **out of scope**: a health endpoint (M9 is its consumer) and authentication (DPS
+has no user model; adding auth means inventing one - its own ADR, probably its own milestone). The
+last means **this server must not face a network you do not control**; `dps serve` binds loopback by
+default because of it.
 
 ## Two decisions made while implementing, worth knowing about
 

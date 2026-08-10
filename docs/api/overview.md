@@ -37,21 +37,30 @@ append-only history with keystrokes, or invents a scratch store to avoid it.
 ```bash
 curl -s localhost:8000/v1/validate \
   -H 'content-type: application/json' \
-  -d '{"project": {"schema_version": 1, "name": "analytics", "components": []}}'
+  -d '{"project": {"schema_version": 1, "name": "analytics", "version": "0.1.0",
+       "components": [{"id": "warehouse", "technology": "clickhouse", "category": "warehouse"}]}}'
 ```
 
 ```json
 {
   "project": "analytics",
   "valid": false,
-  "summary": "1 error",
+  "summary": "1 error, 1 warning",
   "issues": [
     {
-      "rule": "project.empty",
+      "rule": "technology.unknown",
       "severity": "error",
-      "message": "The project has no components, so there is nothing to validate, deploy or generate.",
-      "remedy": "Add at least one component.",
-      "components": [],
+      "message": "no plugin provides technology 'clickhouse', so DPS knows nothing about how to configure, validate or generate 'warehouse'",
+      "remedy": "Install the 'clickhouse' plugin, add it to a directory on the plugin search path, or check the spelling. `dps plugins list` shows what is available.",
+      "components": ["warehouse"],
+      "path": ""
+    },
+    {
+      "rule": "deps.warehouse-without-source",
+      "severity": "warning",
+      "message": "'warehouse' is a warehouse component with no source of data, so nothing loads into it and every query will find it empty",
+      "remedy": "Add a transformation or processing component that writes-to it, or connect it to the storage layer it should read from.",
+      "components": ["warehouse"],
       "path": ""
     }
   ]
@@ -61,6 +70,9 @@ curl -s localhost:8000/v1/validate \
 **That is a `200`.** "Your project has one error" is a successful answer to "is my project valid" -
 the status code says whether the question was answered, not whether the answer was welcome. A `4xx`
 is reserved for a body that could not be read as a project at all.
+
+`valid` follows the same rule the CLI does: warnings and infos do not make a project invalid, only
+errors do.
 
 ## Saving one
 

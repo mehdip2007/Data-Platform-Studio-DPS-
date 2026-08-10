@@ -7,9 +7,42 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 Milestones **M2 - Plugin SDK**, **M3 - Validation**, **M4 - Recommendation**,
-**M5 - Artifact Generator**, and the first increment of **M6 - Backend**.
+**M5 - Artifact Generator**, and **M6 - Backend** (persistence + HTTP API).
 
 ### Added
+
+**HTTP API** (`dps-api`, M6 increment 2)
+
+- New workspace package - the eighth distribution. It is the composition root: it depends on six of
+  the seven other packages (everything except `dps-plugin-sdk`'s discovery, which it builds a
+  `Registry` from) and nothing depends on it. Deliberately not folded into `dps-backend`, which
+  would make FastAPI a transitive dependency of everything that talks to the database - starting
+  with the CLI, which needs no HTTP server (ADR-0001, ADR-0013).
+- Two surfaces that do not know about each other. `/v1/validate`, `/v1/recommend`, `/v1/generate`
+  take a project **in the request body** and store nothing - a draft that exists nowhere but a
+  browser is exactly what a user wants checked. `/v1/projects/...` saves, lists, loads and deletes
+  and does **not** validate - work in progress is exactly what someone wants to store. Neither
+  module imports the other's collaborators.
+- The wire format is the canonical project document - the JSON form of `dps.project.yaml`, the one
+  `docs/reference/project-model.schema.json` describes. There is no API-specific project type, so a
+  document saved by the CLI is readable here with no translation (ADR-0003, ADR-0004).
+- One error body shape (`error`, `message`, `detail`) for **every** non-2xx response, forwarding the
+  message the core already wrote rather than replacing it with "Not Found". Route handlers catch
+  nothing; `DpsError` propagates to app-level exception handlers. The single exception is
+  `project_from_body`, a dependency rather than a per-route `try`/`except`, so a route that forgets
+  to handle a malformed document cannot exist.
+- A committed OpenAPI schema (`docs/reference/openapi.json`) with a drift check
+  (`scripts/generate_openapi.py --check`), same arrangement and reason as the project-model schema:
+  a published interface belongs in the diff that changes it. 7 paths; nothing in the schema depends
+  on the machine that generated it.
+- `dps serve [--host] [--port] [--reload] [--database-url]`, binding loopback by default and
+  warning on a public bind because nothing in the API is authenticated (including `DELETE`). With no
+  `$DPS_DATABASE_URL`, the operations endpoints still serve and the persistence endpoints return 503
+  - two thirds of the API needs no database, and refusing to start would take them down with it.
+- `create_app(repository=..., registry=...)` replaces both dependencies outright, which is how the 61
+  endpoint and serve tests run with an `InMemoryProjectRepository` and no plugin discovery - no
+  database, no port, no installed plugins.
+- Dev dependency: `httpx2` (Starlette's `TestClient` needs it).
 
 **Persistence** (`dps-backend`, M6 increment 1)
 

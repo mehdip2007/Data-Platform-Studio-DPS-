@@ -21,19 +21,22 @@ Each takes the same body and stores nothing.
 {
   "project": "analytics",
   "valid": false,
-  "summary": "1 error, 2 warnings",
+  "summary": "1 error, 1 warning",
   "issues": [
     {
-      "rule": "connection.unsupported",
+      "rule": "technology.unknown",
       "severity": "error",
-      "message": "...what is wrong, and why it matters...",
-      "remedy": "...what to do about it...",
+      "message": "no plugin provides technology 'clickhouse', so DPS knows nothing about how to configure, validate or generate 'warehouse'",
+      "remedy": "Install the 'clickhouse' plugin, add it to a directory on the plugin search path, or check the spelling. `dps plugins list` shows what is available.",
       "components": ["warehouse"],
-      "path": "settings.port"
+      "path": ""
     }
   ]
 }
 ```
+
+`path` is a dotted path within a component's settings when the issue is about one field, and empty
+otherwise. `components` is empty for a project-level issue and may name more than one.
 
 `200` whether or not the project is valid. `valid` is `false` when there is at least one issue of
 severity `error`; warnings and infos do not make a project invalid, matching
@@ -51,15 +54,13 @@ Canvas's are different.
   "summary": "2 suggestions",
   "suggestions": [
     {
-      "id": "connection.missing:ingest->warehouse",
-      "rule": "connection.missing",
-      "summary": "Connect 'ingest' to 'warehouse'.",
-      "components": ["ingest", "warehouse"]
+      "id": "recommend.connect-warehouse-source:models:writes-to:warehouse",
+      "rule": "recommend.connect-warehouse-source",
+      "summary": "Connect 'models' to 'warehouse' (writes-to), addressing 'deps.warehouse-without-source'.",
+      "components": ["models", "warehouse"]
     }
   ],
-  "rejected": [
-    { "id": "...", "reason": "Applying it introduced: graph.cycle" }
-  ]
+  "rejected": []
 }
 ```
 
