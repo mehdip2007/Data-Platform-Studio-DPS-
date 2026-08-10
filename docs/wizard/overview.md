@@ -1,0 +1,89 @@
+# Wizard - Overview
+
+The Wizard is DPS's front door. A user who is competent in software but new to the data stack
+answers a sequence of guided questions, and the Wizard assembles their answers into a Canonical
+Project Model document that can be validated, then later generated and deployed.
+
+It is the first surface that is not a terminal. Everything the Wizard can do, it does through the
+HTTP API that M6 built — it calls no Python directly.
+
+## The one thing to understand
+
+The Wizard builds a **draft**. That draft lives in the browser, and it has never been saved
+anywhere — and that is exactly what the user wants validated. This is the scenario ADR-0013 was
+designed for: the operations surface (`/v1/validate`, `/v1/recommend`, `/v1/generate`) takes a
+project in the body and stores nothing, so a half-finished architecture can be checked without
+committing it to an append-only version history.
+
+## Starting it up
+
+The Wizard runs against a local API server. Two terminals:
+
+```bash
+# Terminal 1: the API
+export DPS_DATABASE_URL=postgresql+asyncpg://localhost/dps
+uv run dps serve
+
+# Terminal 2: the frontend dev server
+cd frontend && pnpm install && pnpm dev
+```
+
+```
+  VITE v6.0  ready in 340 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: use --host to expose
+```
+
+The dev server proxies `/v1` to `127.0.0.1:8000`, so the browser talks same-origin to the API
+with no CORS configuration. See [ADR-0014](../architecture/ADR/ADR-0014-frontend-stack.md).
+
+## The guided loop
+
+```
+Project Meta  →  Components  →  Connections  →  Environments  →  Review & Validate
+```
+
+Each step edits one slice of the project document. The Review step shows the assembled document
+as YAML and offers a **Validate** button that POSTs the draft to `/v1/validate` and renders the
+issues below — each as four separate fields (rule, severity, message, remedy), because teaching
+is a product function and the user is here to learn.
+
+## What the user sees
+
+A validation result in the Review step:
+
+```
+✗ technology.unknown                                    ERROR
+  no plugin provides technology 'clickhouse', so DPS knows nothing about
+  how to configure, validate or generate 'warehouse'
+  Fix: Install the 'clickhouse' plugin, add it to a directory on the plugin
+  search path, or check the spelling. `dps plugins list` shows what is available.
+
+! deps.warehouse-without-source                        WARNING
+  'warehouse' is a warehouse component with no source of data, so nothing
+  loads into it and every query will find it empty
+  Fix: Add a transformation or processing component that writes-to it, or
+  connect it to the storage layer it should read from.
+```
+
+The rule id is a code chip. The severity is a label. The message says what is wrong and why it
+matters. The remedy says what to do. Four things, kept separate, so the UI can render them
+differently — not one paragraph.
+
+## The wire format is the project file
+
+The document the Wizard builds is byte-for-byte the JSON form of `dps.project.yaml`. There is no
+Wizard-specific project type, and there will not be one. The same document the API accepts is the
+one `dps validate` reads from a file; the one the Wizard POSTs is the one `dps projects save`
+stores. A second definition of a project is a second thing to keep in sync, and the round-trip
+guarantee the whole system rests on (ADR-0004) would stop at the browser.
+
+## Where to go next
+
+- [architecture.md](architecture.md) — how the Wizard is put together, and what it refuses to do
+- [api.md](api.md) — every endpoint the Wizard calls, and the shapes it sends and receives
+- [sequence.md](sequence.md) — what happens during a validate, step by step
+- [limitations.md](limitations.md) — what the Wizard deliberately does not do yet
+- [future-work.md](future-work.md) — generate, persistence, recommendations, and the Canvas
+- [ADR-0014](../architecture/ADR/ADR-0014-frontend-stack.md) — the stack decisions behind all of it

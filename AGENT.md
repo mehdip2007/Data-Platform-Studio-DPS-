@@ -12,8 +12,8 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M6 - Backend complete (persistence + HTTP API); next is M7 (Wizard) |
-| **Last completed** | M6 increment 2 - the HTTP API |
+| **Current phase** | M7 - Wizard (guided UI for beginners); M6 (Backend) is complete |
+| **Last completed** | M6 - persistence and the HTTP API |
 | **Known technical debt** | None |
 
 ### Completed modules
@@ -141,6 +141,14 @@ These are settled and recorded. Changing any of them requires a new ADR.
     plugin's rule - is a defect in the rule, reported as an issue, and never stops the run.
 13. **One `Issue` vocabulary** (`dps.core.issues`), shared by the settings port, the engine, plugin
     rules and the CLI. Do not add a second issue type.
+14. **The frontend stack is Vite + React + TypeScript, with pnpm and Zustand.** The first non-Python
+    code in DPS. No SSR, no Node server in production - DPS is a local tool, not a site. The dev
+    server proxies to the API; there is no CORS on the API. API types are generated from the
+    committed `openapi.json` with a drift check. See
+    [ADR-0014](docs/architecture/ADR/ADR-0014-frontend-stack.md).
+15. **The accessibility target is WCAG 2.1 AA**, decided up front because it is expensive to
+    retrofit. The Wizard exists for the user who needs scaffolding; `eslint-plugin-jsx-a11y` is in
+    CI and a non-keyboard-navigable control does not pass.
 
 ---
 
@@ -158,6 +166,7 @@ make check     # exactly what CI runs: lint, typecheck, test, schema drift
 | `make typecheck` | `mypy` strict |
 | `make test` | `pytest` with branch coverage |
 | `make schema` | regenerate the committed JSON Schema |
+| `make check-frontend` | frontend lint, typecheck, test, API-types drift |
 
 Plugins: `uv run dps plugins list` / `show NAME` / `lint`.
 Validate: `uv run dps validate [FILE]` (`--warnings-as-errors` for CI).
@@ -190,18 +199,17 @@ See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-docume
 
 ---
 
-## Open items carried forward from M6
+## Open items carried forward
 
-M6 is complete (persistence + HTTP API). Three things were deferred with reasons and remain the
-oldest outstanding work:
+Three things were deferred from M6 with reasons and remain outstanding:
 
-- **Optimistic concurrency** (compare-and-swap on `version_number`). Now waiting on nothing but
-  scope - it was deferred from increment 1 for wanting a client to report conflicts to, and this
-  increment is that client. Sketch in `docs/api/future-work.md`; the contract test belongs in
-  `tests/contract/project_repository.py` so it runs against every store.
+- **Optimistic concurrency** (compare-and-swap on `version_number`). Deferred from increment 1 for
+  wanting a client to report conflicts to - M7's Wizard is that client. Sketch in
+  `docs/api/future-work.md`; the contract test belongs in `tests/contract/project_repository.py` so
+  it runs against every store.
 - **A health endpoint.** M9 (deployment) is its consumer.
 - **Authentication.** DPS has no user model anywhere, so adding auth means inventing one - an ADR
   of its own and probably a milestone of its own.
 
 **Until authentication lands, this server must not face a network you do not control.** `dps serve`
-binds loopback by default for that reason.
+binds loopback by default for that reason, and the Wizard inherits the constraint.

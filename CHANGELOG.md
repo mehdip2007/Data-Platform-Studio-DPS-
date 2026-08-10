@@ -7,9 +7,40 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 Milestones **M2 - Plugin SDK**, **M3 - Validation**, **M4 - Recommendation**,
-**M5 - Artifact Generator**, and **M6 - Backend** (persistence + HTTP API).
+**M5 - Artifact Generator**, and **M6 - Backend** (persistence + HTTP API). **M7 - Wizard**
+is in progress.
 
 ### Added
+
+**Wizard UI** (`frontend/`, M7 increment 1)
+
+- The first code in DPS that is not Python. A Vite + React + TypeScript single-page application,
+  managed with pnpm alongside the `uv` workspace. The frontend stack is settled in
+  [ADR-0014](docs/architecture/ADR/ADR-0014-frontend-stack.md): Vite is the thinnest stack for a
+  loopback-bound local tool, and it carries forward to M8's Canvas (React Flow) without a rewrite.
+  The README's prior "Next.js" line was explicitly not a commitment.
+- The dev server (`pnpm dev`, port 5173) proxies `/v1` to `dps serve` on `127.0.0.1:8000`, so the
+  API needs no CORS configuration and its "loopback by default, no auth" stance (ADR-0013) is
+  unchanged.
+- API response types are generated from the committed `docs/reference/openapi.json` via
+  `openapi-typescript`, with a drift check in `make check-frontend` and CI - the same convention the
+  Python side uses for `project-model.schema.json`. The client in `src/api/client.ts` is typed for
+  all seven endpoints, exercised by one (`/v1/validate`) in this increment.
+- A project-builder store (Zustand + Immer) holding the draft in the canonical document shape, and
+  a validation store for the report. One store per concern, not one global god-store.
+- A five-step guided form: project metadata, components, connections, environments, review. The
+  Review step assembles the draft as YAML and offers a Validate button that POSTs to `/v1/validate`.
+- Live validation rendering each issue as four separate fields (rule, severity, message, remedy),
+  because teaching is a product function - a beginner learns the domain from the issues.
+- The accessibility target is WCAG 2.1 AA, enforced statically by `eslint-plugin-jsx-a11y` in CI.
+- `make` targets: `frontend-install`, `frontend-dev`, `frontend-build`, `frontend-test`,
+  `frontend-lint`, `frontend-api-types`, `check-frontend`. A frontend CI job runs lint, typecheck,
+  test, and the API-types drift check.
+- Module documentation under `docs/wizard/` (overview, architecture, api, sequence, limitations,
+  future-work) and ADR-0014 in the index.
+
+Deferred to M7 increment 2: recommendations (accept/apply UI), generation (artifact preview),
+persistence (save, load, version history), and schema-driven component settings forms.
 
 **HTTP API** (`dps-api`, M6 increment 2)
 
