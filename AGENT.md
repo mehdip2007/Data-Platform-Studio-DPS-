@@ -244,12 +244,15 @@ Three rules this increment adds:
 
 ## Open items carried forward
 
-Three things were deferred from M6 with reasons and remain outstanding:
+**Optimistic concurrency landed** in ADR-0016, after being deferred twice for wanting a client to
+report conflicts to. `ProjectRepository.save` takes an optional `expected_version_number`; the API
+reads it from `If-Match` and returns `409 version_conflict` with the version to load; the Wizard
+tracks the version its draft came from and offers to load the newer one. The comparison happens
+inside the row lock that already serialised the numbering, which is why the M6 lock turned out to
+be the hard part of a feature not yet designed.
 
-- **Optimistic concurrency** (compare-and-swap on `version_number`). Deferred from increment 1 for
-  wanting a client to report conflicts to - M7's Wizard is that client. Sketch in
-  `docs/api/future-work.md`; the contract test belongs in `tests/contract/project_repository.py` so
-  it runs against every store.
+Two things remain outstanding from M6:
+
 - **A health endpoint.** M9 (deployment) is its consumer.
 - **Authentication.** DPS has no user model anywhere, so adding auth means inventing one - an ADR
   of its own and probably a milestone of its own.

@@ -97,12 +97,13 @@ async function postJSON<T>(
   path: string,
   body: unknown,
   expectStatus: number = 200,
+  extraHeaders?: Record<string, string>,
 ): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...extraHeaders },
       body: JSON.stringify(body),
     });
   } catch {
@@ -125,6 +126,35 @@ async function getJSON<T>(path: string): Promise<T> {
   }
 
   return handleResponse<T>(response, 200);
+}
+
+/** A loaded project plus the version it came from, as the server reported it. */
+export interface Loaded {
+  project: unknown;
+  /**
+   * The ETag's version_number, or null if the server sent none. Pass it back to
+   * `saveProject` to make the next save a compare-and-swap (ADR-0016).
+   */
+  versionNumber: number | null;
+}
+
+/** GET, keeping the ETag. The tag and the body are the same version by construction. */
+async function getWithETag<T extends { project: unknown }>(path: string): Promise<Loaded> {
+  let response: Response;
+  try {
+    response = await fetch(path);
+  } catch {
+    throw new NetworkError(path);
+  }
+  const body = await handleResponse<T>(response, 200);
+  return { project: body.project, versionNumber: parseETag(response.headers.get("ETag")) };
+}
+
+/** `"3"` -> 3. Anything else -> null: a tag we cannot read is one we must not send back. */
+function parseETag(raw: string | null): number | null {
+  if (raw === null) return null;
+  const digits = raw.trim().replace(/^W\//, "").replace(/"/g, "");
+  return /^\d+$/.test(digits) ? Number(digits) : null;
 }
 
 async function delete_(path: string): Promise<void> {
@@ -218,8 +248,15 @@ export const api = {
   },
 
   /** POST /v1/projects — save a project as a new version. */
-  async saveProject(project: unknown): Promise<SavedVersion> {
-    return postJSON<SavedVersion>("/v1/projects", { project }, 201);
+  async saveProject(project: unknown, expectedVersion?: number | null): Promise<SavedVersion> {
+    // If-Match turns the save into a compare-and-swap: refuse rather than silently append work
+    // derived from a version someone else has already superseded (ADR-0016). Omitted for a draft
+    // that has never been saved - a first save is not a conflict.
+    const headers =
+      expectedVersion === undefined || expectedVersion === null
+        ? undefined
+        : { "If-Match": `"${expectedVersion}"` };
+    return postJSON<SavedVersion>("/v1/projects", { project }, 201, headers);
   },
 
   /** GET /v1/projects — list every stored project. */
@@ -227,10 +264,10 @@ export const api = {
     return getJSON<ProjectsResponse>("/v1/projects");
   },
 
-  /** GET /v1/projects/{name} — load the latest version. */
-  async loadProject(name: string, version?: string): Promise<{ project: unknown }> {
+  /** GET /v1/projects/{name} — load the latest version, and its ETag. */
+  async loadProject(name: string, version?: string): Promise<Loaded> {
     const query = version ? `?version=${encodeURIComponent(version)}` : "";
-    return getJSON<{ project: unknown }>(
+    return getWithETag<{ project: unknown }>(
       `/v1/projects/${encodeURIComponent(name)}${query}`,
     );
   },
@@ -243,8 +280,8 @@ export const api = {
   },
 
   /** GET /v1/projects/{name}/versions/{n} — the exact version. */
-  async loadVersion(name: string, versionNumber: number): Promise<{ project: unknown }> {
-    return getJSON<{ project: unknown }>(
+  async loadVersion(name: string, versionNumber: number): Promise<Loaded> {
+    return getWithETag<{ project: unknown }>(
       `/v1/projects/${encodeURIComponent(name)}/versions/${versionNumber}`,
     );
   },

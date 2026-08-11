@@ -62,17 +62,17 @@ invariants in `Project.with_*`), which are stable and few, and leave the compati
 (category-level "X without Y"), technology rules, and settings rules to the server. This is a
 design question for increment 2 or later, not a settled plan.
 
-## Optimistic concurrency in the save UI
+## Resolving a conflict without losing work
 
-When persistence lands, the save endpoint is append-only and two concurrent saves both succeed
-(ADR-0012). Optimistic concurrency — compare-and-swap on `version_number`, so the second saver is
-told about the first rather than silently creating a divergent version — is the oldest outstanding
-item on the backend side. The Wizard's save UI is its first real consumer; it should surface a
-conflict as "version 4 was saved by someone else while you were editing — review and re-save,"
-not as a silent success.
+Conflict *detection* landed with ADR-0016: the Wizard sends `If-Match`, and a save that would
+revert someone else's is refused with the version to load.
 
-The contract test for this belongs in `tests/contract/project_repository.py` so it runs against
-every store implementation, per the M6 handoff.
+Resolution is still crude. "Load version 9" replaces the draft wholesale, so a user with unsaved
+edits must copy them out by hand first. What is wanted is a diff between their draft and the newer
+version, and a guided reapply — which needs typed project diffing.
+
+A smaller step first: keep the refused draft in the store alongside the loaded version, so
+"load theirs" is undoable rather than destructive.
 
 ## The Canvas (M8)
 

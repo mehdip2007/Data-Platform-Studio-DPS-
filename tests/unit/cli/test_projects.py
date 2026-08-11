@@ -332,3 +332,71 @@ class TestDatabaseConfiguration:
         code = main(["projects", "--database-url", "postgresql://localhost/from-flag", "list"])
         assert code == 1
         assert "from-flag" in capsys.readouterr().err
+
+
+class TestExpectVersion:
+    """``--expect-version`` turns a save into a compare-and-swap (ADR-0016)."""
+
+    def test_a_matching_expectation_saves(
+        self,
+        repository: InMemoryProjectRepository,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        store(repository, a_project())
+        path = tmp_path / "p.yaml"
+        save_project(a_project(), path)
+
+        assert (
+            main(["projects", "save", str(path), "--expect-version", "1"], repository=repository)
+            == 0
+        )
+        assert "version 2" in capsys.readouterr().out
+
+    def test_a_stale_expectation_exits_1_and_says_what_to_load(
+        self,
+        repository: InMemoryProjectRepository,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        store(repository, a_project())
+        store(repository, a_project())
+        path = tmp_path / "p.yaml"
+        save_project(a_project(), path)
+
+        assert (
+            main(["projects", "save", str(path), "--expect-version", "1"], repository=repository)
+            == 1
+        )
+        err = capsys.readouterr().err
+        assert "Someone else saved" in err
+        assert "Load version 2" in err
+        # And nothing was written.
+        assert len(versions_of(repository, "analytics")) == 2
+
+    def test_expecting_zero_requires_a_new_project(
+        self, repository: InMemoryProjectRepository, tmp_path: Path
+    ) -> None:
+        path = tmp_path / "p.yaml"
+        save_project(a_project(), path)
+
+        assert (
+            main(["projects", "save", str(path), "--expect-version", "0"], repository=repository)
+            == 0
+        )
+        assert (
+            main(["projects", "save", str(path), "--expect-version", "0"], repository=repository)
+            == 1
+        )
+
+    def test_without_the_flag_a_save_still_appends(
+        self, repository: InMemoryProjectRepository, tmp_path: Path
+    ) -> None:
+        # The default has to stay unconditional: a single author saving a file must not have to
+        # learn about concurrency.
+        store(repository, a_project())
+        path = tmp_path / "p.yaml"
+        save_project(a_project(), path)
+
+        assert main(["projects", "save", str(path)], repository=repository) == 0
+        assert len(versions_of(repository, "analytics")) == 2

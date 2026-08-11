@@ -57,8 +57,13 @@ Two clients that load version 3 and both save produce versions 4 and 5. Neither 
 the point of append-only - but nothing detects that they were edits of the same parent, and
 version 5 does not contain version 4's change.
 
-Optimistic concurrency (compare-and-swap on `version_number`) is the next step, and it belongs at
-the API layer where there is a client to report the conflict to.
+Passing `expected_version_number` turns the save into a compare-and-swap: the second author is
+refused with a `VersionConflictError` naming the version to load, instead of silently reverting the
+first. The comparison happens inside the same row lock that serialises the numbering, so it cannot
+pass and then stop being true before the insert. Without the argument, saves append
+unconditionally, exactly as before. See ADR-0016.
+
+What is still true: nothing *merges*. A conflict tells you to load the newer version and reapply.
 
 ### The version-string lookup can still surprise
 

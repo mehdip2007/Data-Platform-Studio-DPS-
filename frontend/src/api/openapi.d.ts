@@ -51,9 +51,16 @@ export interface paths {
          * Save a project as a new version
          * @description Store a project. Always appends; there is no update.
          *
-         *     Concurrent saves both succeed and both get a version - the store serialises the numbering so
-         *     neither is lost. Neither client is told the other happened, which is the gap optimistic
-         *     concurrency will close.
+         *     Send ``If-Match: "<version_number>"`` - the ETag from the load - to refuse the save if someone
+         *     else stored a version in the meantime. Without it the save appends unconditionally, which is
+         *     what a single-user caller wants and what every pre-ADR-0016 client does.
+         *
+         *     The response carries an ``ETag`` for the version just written, so a client can save repeatedly
+         *     without re-reading.
+         *
+         *     Raises:
+         *         VersionConflictError: 409, when ``If-Match`` names a version that is no longer newest.
+         *             ``detail.actual`` names the version to load. Not raised without the header.
          */
         post: operations["save_v1_projects_post"];
         delete?: never;

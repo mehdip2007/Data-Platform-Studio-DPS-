@@ -528,7 +528,7 @@
         ]
       },
       "post": {
-        "description": "Store a project. Always appends; there is no update.\n\nConcurrent saves both succeed and both get a version - the store serialises the numbering so\nneither is lost. Neither client is told the other happened, which is the gap optimistic\nconcurrency will close.",
+        "description": "Store a project. Always appends; there is no update.\n\nSend ``If-Match: \"<version_number>\"`` - the ETag from the load - to refuse the save if someone\nelse stored a version in the meantime. Without it the save appends unconditionally, which is\nwhat a single-user caller wants and what every pre-ADR-0016 client does.\n\nThe response carries an ``ETag`` for the version just written, so a client can save repeatedly\nwithout re-reading.\n\nRaises:\n    VersionConflictError: 409, when ``If-Match`` names a version that is no longer newest.\n        ``detail.actual`` names the version to load. Not raised without the header.",
         "operationId": "save_v1_projects_post",
         "requestBody": {
           "content": {

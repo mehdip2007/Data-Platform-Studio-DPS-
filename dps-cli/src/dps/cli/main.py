@@ -255,6 +255,17 @@ def _add_projects_parser(subparsers: argparse._SubParsersAction[argparse.Argumen
         default=DEFAULT_PROJECT_FILE,
         help=f"Project file to store (default: {DEFAULT_PROJECT_FILE}).",
     )
+    save.add_argument(
+        "--expect-version",
+        type=int,
+        metavar="N",
+        help=(
+            "Refuse the save unless N is the newest version number. Use 0 to require that the "
+            "project does not exist yet. Without this the save appends unconditionally, which is "
+            "usually what a single author wants; with it, a save that would silently revert "
+            "someone else's is refused instead."
+        ),
+    )
 
     actions.add_parser("list", help="Every project in the store.")
 
@@ -661,6 +672,10 @@ async def _projects_save(args: argparse.Namespace, repository: ProjectRepository
     Not gated on validation, unlike ``dps generate``. Saving work in progress is legitimate - an
     architecture mid-design is exactly what someone wants to come back to - whereas generating
     from a broken project produces broken output.
+
+    ``--expect-version`` turns the save into a compare-and-swap (ADR-0016). The resulting
+    ``VersionConflictError`` is a ``DpsError``, so ``_run_projects`` already prints it and exits 1
+    - and the message it prints names the version to load.
     """
     path = Path(args.project)
     if not path.is_file():
@@ -678,7 +693,7 @@ async def _projects_save(args: argparse.Namespace, repository: ProjectRepository
         print(f"dps: could not read {path}:\n{exc}", file=sys.stderr)
         return 1
 
-    info = await repository.save(project)
+    info = await repository.save(project, expected_version_number=args.expect_version)
     print(f"saved {info.name!r} as version {info.version_number} ({info.version})")
     return 0
 

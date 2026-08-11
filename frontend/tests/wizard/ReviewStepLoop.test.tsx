@@ -232,3 +232,58 @@ describe("actions need a project name", () => {
     }
   });
 });
+
+describe("a save conflict", () => {
+  it("explains what happened and offers the newer version", async () => {
+    routeFetch({
+      "/v1/projects": () =>
+        json(
+          {
+            error: "version_conflict",
+            message:
+              "Project 'analytics' is at version 9, not the version 3 this save expected. " +
+              "Someone else saved while you were editing.",
+            detail: { name: "analytics", expected: 3, actual: 9 },
+          },
+          409,
+        ),
+    });
+    renderStep();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save version" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/Not saved/);
+    expect(alert).toHaveTextContent(/version #9/);
+    expect(alert).toHaveTextContent(/Someone else saved/);
+    // And it says the draft is safe, because the user's first fear is that it is not.
+    expect(alert).toHaveTextContent(/Nothing was lost/);
+    expect(screen.getByRole("button", { name: /Load version #9/ })).toBeInTheDocument();
+  });
+
+  it("loading the newer version replaces the draft and clears the conflict", async () => {
+    const conflicted = {
+      error: "version_conflict",
+      message: "conflict",
+      detail: { name: "analytics", expected: 3, actual: 9 },
+    };
+    const { seen } = routeFetch({
+      "/v1/projects": () => json(conflicted, 409),
+      "/v1/projects/analytics/versions/9": () =>
+        new Response(JSON.stringify({ project: DERIVED }), {
+          status: 200,
+          headers: { "content-type": "application/json", ETag: '"9"' },
+        }),
+    });
+    renderStep();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save version" }));
+    await userEvent.click(await screen.findByRole("button", { name: /Load version #9/ }));
+
+    await waitFor(() => expect(seen).toContain("/v1/projects/analytics/versions/9"));
+    await waitFor(() =>
+      expect(useProjectStore.getState().project.connections).toEqual(DERIVED.connections),
+    );
+    expect(screen.queryByText(/Not saved/)).not.toBeInTheDocument();
+  });
+});

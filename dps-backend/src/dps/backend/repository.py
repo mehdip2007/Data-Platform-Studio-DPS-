@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 
 from dps.backend.database import session_factory
 from dps.backend.tables import ProjectRow, ProjectVersionRow
-from dps.core.errors import ProjectNotFoundError
+from dps.core.errors import ProjectNotFoundError, VersionConflictError
 from dps.core.ports.projects import ProjectInfo, ProjectVersionInfo
 from dps.core.serialization.codec import project_from_document, project_to_document
 
@@ -42,17 +42,30 @@ class SqlAlchemyProjectRepository:
     def __init__(self, engine: AsyncEngine) -> None:
         self._sessions = session_factory(engine)
 
-    async def save(self, project: Project) -> ProjectVersionInfo:
+    async def save(
+        self, project: Project, *, expected_version_number: int | None = None
+    ) -> ProjectVersionInfo:
         """Append the project as a new version, creating the project row on first save.
 
         Concurrent saves of the same project are serialised by locking the project row for the
         duration of the transaction. Without it, two callers could read the same maximum version
         number and race; the unique constraint would catch that, but as an integrity error rather
         than as the next version, which is not what either caller asked for.
+
+        When ``expected_version_number`` is given, the comparison happens **inside that same
+        lock**, between reading the maximum and inserting. That placement is the whole guarantee:
+        anywhere else and the check could pass and then stop being true before the insert
+        (ADR-0016).
         """
         async with self._sessions.begin() as session:
             row = await self._locked_project(session, project.name)
             if row is None:
+                if expected_version_number:
+                    # Nothing to lock and nothing to append to. Reported as a conflict against
+                    # version 0 rather than "not found": the caller's expectation is what failed.
+                    raise VersionConflictError(
+                        project.name, expected=expected_version_number, actual=0
+                    )
                 row = ProjectRow(name=project.name)
                 session.add(row)
                 await session.flush()
@@ -62,6 +75,11 @@ class SqlAlchemyProjectRepository:
                     ProjectVersionRow.project_id == row.id
                 )
             )
+            if expected_version_number is not None and expected_version_number != (highest or 0):
+                raise VersionConflictError(
+                    project.name, expected=expected_version_number, actual=highest or 0
+                )
+
             version = ProjectVersionRow(
                 project_id=row.id,
                 version_number=(highest or 0) + 1,

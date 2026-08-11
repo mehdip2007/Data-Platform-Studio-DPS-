@@ -20,7 +20,7 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import {
-  type ApiError,
+  ApiError,
   api,
   type NetworkError,
   type ProjectSummary,
@@ -31,8 +31,26 @@ import { type ProjectDocument } from "../api/model";
 
 type PersistenceError = ApiError | NetworkError;
 
+/** A save refused because someone else got there first. */
+export interface Conflict {
+  name: string;
+  /** The version this client thought was newest. */
+  expected: number;
+  /** The version that actually is. Load this one. */
+  actual: number;
+  message: string;
+}
+
 interface PersistenceState {
   projects: ProjectSummary[];
+  /**
+   * The version_number this draft came from, or null for a draft that has never
+   * been saved or loaded. Sent as If-Match on the next save, which is what makes
+   * a lost edit impossible rather than merely unlikely (ADR-0016).
+   */
+  baseVersion: number | null;
+  /** Set when the last save was refused. Cleared on the next successful save. */
+  conflict: Conflict | null;
   /** The version list for `selected`, newest first. */
   versions: VersionEntry[];
   selected: string | null;
@@ -43,6 +61,8 @@ interface PersistenceState {
   error: PersistenceError | null;
 
   save: (project: ProjectDocument) => Promise<void>;
+  /** Load the version a conflict named, and rebase the draft onto it. */
+  resolveConflict: (onLoaded: (doc: ProjectDocument) => void) => Promise<void>;
   listProjects: () => Promise<void>;
   openVersions: (name: string) => Promise<void>;
   load: (
@@ -59,6 +79,8 @@ export const usePersistenceStore = create<PersistenceState>()(
     versions: [],
     selected: null,
     lastSaved: null,
+    baseVersion: null,
+    conflict: null,
     loading: false,
     saving: false,
     error: null,
@@ -67,21 +89,46 @@ export const usePersistenceStore = create<PersistenceState>()(
       set((state) => {
         state.saving = true;
         state.error = null;
+        state.conflict = null;
       });
       try {
-        const saved = await api.saveProject(project);
+        const saved = await api.saveProject(project, get().baseVersion);
         set((state) => {
           state.lastSaved = saved;
+          // The draft is now derived from what we just wrote, so that is what the
+          // next save must match.
+          state.baseVersion = saved.version_number;
           state.saving = false;
         });
         // The history the user is looking at is now one version out of date.
         if (get().selected === saved.name) await get().openVersions(saved.name);
       } catch (err) {
+        // A conflict is not a failure of the request - it is news about the world,
+        // and it carries the version to load. Kept separate from `error` so the UI
+        // can offer recovery rather than just an apology.
+        if (err instanceof ApiError && err.code === "version_conflict") {
+          const detail = conflictDetail(err.detail);
+          set((state) => {
+            state.saving = false;
+            state.conflict = detail && { ...detail, message: err.message };
+          });
+          return;
+        }
         set((state) => {
           state.saving = false;
           state.error = err as PersistenceError;
         });
       }
+    },
+
+    /** Adopt the version a conflict pointed at: load it, and rebase on it. */
+    resolveConflict: async (onLoaded) => {
+      const conflict = get().conflict;
+      if (conflict === null) return;
+      await get().load(conflict.name, conflict.actual, onLoaded);
+      set((state) => {
+        state.conflict = null;
+      });
     },
 
     listProjects: async () => {
@@ -136,6 +183,10 @@ export const usePersistenceStore = create<PersistenceState>()(
         onLoaded(body.project as ProjectDocument);
         set((state) => {
           state.loading = false;
+          // Loading rebases the draft: from here, edits are derived from this
+          // version, so this is what the next save must match.
+          state.baseVersion = body.versionNumber ?? versionNumber;
+          state.conflict = null;
         });
       } catch (err) {
         set((state) => {
@@ -151,7 +202,19 @@ export const usePersistenceStore = create<PersistenceState>()(
         state.versions = [];
         state.selected = null;
         state.lastSaved = null;
+        state.baseVersion = null;
+        state.conflict = null;
         state.error = null;
       }),
   })),
 );
+
+/** Pull the three numbers out of a 409's `detail`, or null if it is not shaped as expected. */
+function conflictDetail(detail: unknown): Omit<Conflict, "message"> | null {
+  if (typeof detail !== "object" || detail === null) return null;
+  const { name, expected, actual } = detail as Record<string, unknown>;
+  if (typeof name !== "string" || typeof expected !== "number" || typeof actual !== "number") {
+    return null;
+  }
+  return { name, expected, actual };
+}

@@ -476,3 +476,18 @@ button:disabled {
   opacity: 0.8;
   text-align: left;
 }
+
+/* A conflict is news, not a crash — but it does block the save, so it reads as
+   an alert rather than a notice. */
+.conflict {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  background: var(--issue-warning-bg);
+  border: 1px solid var(--issue-warning-border);
+  border-radius: 4px;
+}
+
+.conflict__note {
+  font-size: 0.9rem;
+  opacity: 0.85;
+}

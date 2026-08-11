@@ -68,6 +68,35 @@ is in progress.
   gave about the draft. None of them holds the draft; only `projectStore` does.
 - 125 frontend tests, 97% line and 93% branch coverage; 816 Python tests.
 
+**Optimistic concurrency** (`dps-core`, `dps-backend`, `dps-api`, `dps-cli`, `frontend/`)
+
+- Closes a live data-loss path. Append-only storage guaranteed no *version* was ever lost, but two
+  authors who both loaded version 3 produced versions 4 and 5, and version 5 did not contain
+  version 4's change - a silent revert, with neither author told. The Wizard's Save button made
+  this reachable by people rather than by scripts, so the reason it had been deferred twice (a
+  conflict needs a client to report it to) expired. See ADR-0016.
+- `ProjectRepository.save` gains an optional `expected_version_number`. `None` - the default -
+  appends unconditionally, so every existing caller is unaffected and a single author never has to
+  learn about concurrency. An integer refuses the save unless that version is genuinely newest;
+  `0` means "must not exist yet". `VersionConflictError` joins the core's errors, with a message
+  that names the version to load.
+- The comparison happens **inside the row lock that already serialised the numbering**, between
+  reading the maximum and inserting - the one placement where it cannot pass and then stop being
+  true. An integration test races two compare-and-swaps against a real PostgreSQL server and
+  asserts exactly one wins.
+- `POST /v1/projects` reads `If-Match: "<version_number>"` and returns `409 version_conflict` with
+  `detail.actual` naming the version to load. `GET /v1/projects/{name}` and
+  `.../versions/{n}` return a matching `ETag`, so a client never constructs the tag itself. The
+  load resolves an exact version *before* fetching it, so the tag and the document are always the
+  same version. A weak or malformed `If-Match` is a `400` rather than an ignored header - silently
+  dropping requested protection would look like it worked.
+- `dps projects save --expect-version N` for the same behaviour from the CLI.
+- The Wizard tracks the version its draft came from, sends it on every save, and renders a conflict
+  as what it is - news about the world, with the version to load and an offer to load it - rather
+  than as a failure. It says plainly that nothing was lost and that loading replaces the screen.
+- 850 Python tests (9 new contract cases run against **every** repository implementation), 133
+  frontend tests.
+
 Deferred to M7 increment 2: recommendations (accept/apply UI), generation (artifact preview),
 persistence (save, load, version history), and schema-driven component settings forms.
 

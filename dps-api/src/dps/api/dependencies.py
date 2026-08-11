@@ -35,6 +35,7 @@ from dps.validation import Validator
 __all__ = [
     "ApplyBody",
     "ApplyCommand",
+    "ExpectedVersion",
     "GeneratorDep",
     "ProjectBody",
     "RecommenderDep",
@@ -96,6 +97,50 @@ def apply_from_body(body: ApplyRequest) -> ApplyCommand:
     )
 
 
+def expected_version(request: Request) -> int | None:
+    """Read ``If-Match`` as the version number a save expects to be newest.
+
+    ``None`` when the header is absent, which means "append unconditionally" - the M6 behaviour,
+    kept as the default so every existing caller and the single-user CLI still work (ADR-0016).
+
+    The entity tag is the ``version_number`` as a quoted string: ``If-Match: "3"``. ``"0"`` means
+    "this project must not exist yet". Quotes are optional here because clients get this wrong
+    constantly and a lenient read costs nothing; ``W/`` weak tags are rejected, because a weak
+    comparison is exactly the wrong semantics for a write precondition.
+
+    Raises:
+        ApiError: 400, on a header that is not a version number. Ignoring a malformed ``If-Match``
+            would silently drop the protection the client asked for, which is the worst available
+            outcome - it would look like it worked.
+    """
+    raw = request.headers.get("if-match")
+    if raw is None:
+        return None
+
+    tag = raw.strip()
+    if tag.startswith("W/"):
+        raise ApiError(
+            400,
+            "invalid_if_match",
+            f"If-Match {raw!r} is a weak entity tag. A weak comparison cannot guard a write: it "
+            f"is allowed to match versions that differ. Send the version number as a strong tag, "
+            f'e.g. If-Match: "3".',
+            {"if_match": raw},
+        )
+
+    tag = tag.strip('"')
+    if not tag.isdigit():
+        raise ApiError(
+            400,
+            "invalid_if_match",
+            f"If-Match {raw!r} is not a version number. The entity tag for a project is its "
+            f'version_number - the counter from GET /v1/projects/{{name}}/versions - e.g. "3". '
+            f'Use "0" to require that the project does not exist yet.',
+            {"if_match": raw},
+        )
+    return int(tag)
+
+
 def get_repository(request: Request) -> ProjectRepository:
     """The project store.
 
@@ -136,6 +181,7 @@ def get_generator(request: Request) -> Generator:
 
 ProjectBody = Annotated[Project, Depends(project_from_body)]
 ApplyBody = Annotated[ApplyCommand, Depends(apply_from_body)]
+ExpectedVersion = Annotated[int | None, Depends(expected_version)]
 RepositoryDep = Annotated[ProjectRepository, Depends(get_repository)]
 ValidatorDep = Annotated[Validator, Depends(get_validator)]
 RecommenderDep = Annotated[Recommender, Depends(get_recommender)]

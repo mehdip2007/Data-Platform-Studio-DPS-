@@ -55,6 +55,8 @@ export function ReviewStep() {
   const saving = usePersistenceStore((s) => s.saving);
   const lastSaved = usePersistenceStore((s) => s.lastSaved);
   const persistError = usePersistenceStore((s) => s.error);
+  const conflict = usePersistenceStore((s) => s.conflict);
+  const resolveConflict = usePersistenceStore((s) => s.resolveConflict);
   const save = usePersistenceStore((s) => s.save);
   const listProjects = usePersistenceStore((s) => s.listProjects);
   const openVersions = usePersistenceStore((s) => s.openVersions);
@@ -171,6 +173,23 @@ export function ReviewStep() {
           Saved <strong>{lastSaved.name}</strong> as version #{lastSaved.version_number} (
           {lastSaved.version}).
         </p>
+      ) : null}
+
+      {conflict ? (
+        <div className="conflict" role="alert">
+          <strong>
+            Not saved — {conflict.name} is at version #{conflict.actual}, and you were editing #
+            {conflict.expected}.
+          </strong>
+          <p>{conflict.message}</p>
+          <p className="conflict__note">
+            Nothing was lost: their version is stored, and so is your draft, here in this tab.
+            Loading #{conflict.actual} replaces what is on screen, so copy anything you need first.
+          </p>
+          <button type="button" onClick={() => void resolveConflict(loadDocument)}>
+            Load version #{conflict.actual}
+          </button>
+        </div>
       ) : null}
 
       {persistError ? (
