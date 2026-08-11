@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install format lint typecheck test coverage-per-package schema schema-check check clean
+.PHONY: help install format lint typecheck test coverage-per-package schema schema-check check clean frontend-install frontend-dev frontend-build frontend-test frontend-lint frontend-api-types check-frontend
 
 COVERAGE_FLOOR := 90
 
@@ -43,8 +43,37 @@ schema-check: ## Fail if either committed schema is out of date
 	uv run python scripts/generate_schema.py --check
 	uv run python scripts/generate_openapi.py --check
 
-check: lint typecheck test schema-check ## Everything CI runs
+check: lint typecheck test schema-check ## Everything CI runs (Python)
+
+# --- Frontend (Vite + React + TypeScript) --------------------------------------
+# The frontend is a separate pnpm project in frontend/. It does not share the Python
+# toolchain; `make check-frontend` is its analogue of `make check`.
+
+FRONTEND := frontend
+
+frontend-install: ## Install frontend dependencies
+	cd $(FRONTEND) && pnpm install
+
+frontend-dev: ## Start the Vite dev server (port 5173, proxies /v1 to :8000)
+	cd $(FRONTEND) && pnpm dev
+
+frontend-build: ## Build the frontend for production
+	cd $(FRONTEND) && pnpm build
+
+frontend-test: ## Run frontend tests
+	cd $(FRONTEND) && pnpm test
+
+frontend-lint: ## Lint and type-check the frontend
+	cd $(FRONTEND) && pnpm lint
+	cd $(FRONTEND) && pnpm typecheck
+
+frontend-api-types: ## Regenerate TypeScript types from the committed OpenAPI schema
+	cd $(FRONTEND) && pnpm api-types
+
+check-frontend: frontend-lint frontend-test ## Everything the frontend CI runs
+	cd $(FRONTEND) && pnpm api-types:check
 
 clean: ## Remove caches and build output
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov dist build
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
+	rm -rf $(FRONTEND)/dist $(FRONTEND)/coverage $(FRONTEND)/node_modules/.cache

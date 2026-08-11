@@ -12,8 +12,8 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M6 - Backend complete (persistence + HTTP API); next is M7 (Wizard) |
-| **Last completed** | M6 increment 2 - the HTTP API |
+| **Current phase** | M7 - Wizard (increment 1 done, increment 2 in progress); M6 (Backend) is complete |
+| **Last completed** | M6 - persistence and the HTTP API |
 | **Known technical debt** | None |
 
 ### Completed modules
@@ -141,6 +141,14 @@ These are settled and recorded. Changing any of them requires a new ADR.
     plugin's rule - is a defect in the rule, reported as an issue, and never stops the run.
 13. **One `Issue` vocabulary** (`dps.core.issues`), shared by the settings port, the engine, plugin
     rules and the CLI. Do not add a second issue type.
+14. **The frontend stack is Vite + React + TypeScript, with pnpm and Zustand.** The first non-Python
+    code in DPS. No SSR, no Node server in production - DPS is a local tool, not a site. The dev
+    server proxies to the API; there is no CORS on the API. API types are generated from the
+    committed `openapi.json` with a drift check. See
+    [ADR-0014](docs/architecture/ADR/ADR-0014-frontend-stack.md).
+15. **The accessibility target is WCAG 2.1 AA**, decided up front because it is expensive to
+    retrofit. The Wizard exists for the user who needs scaffolding; `eslint-plugin-jsx-a11y` is in
+    CI and a non-keyboard-navigable control does not pass.
 
 ---
 
@@ -158,6 +166,7 @@ make check     # exactly what CI runs: lint, typecheck, test, schema drift
 | `make typecheck` | `mypy` strict |
 | `make test` | `pytest` with branch coverage |
 | `make schema` | regenerate the committed JSON Schema |
+| `make check-frontend` | frontend lint, typecheck, test, API-types drift |
 
 Plugins: `uv run dps plugins list` / `show NAME` / `lint`.
 Validate: `uv run dps validate [FILE]` (`--warnings-as-errors` for CI).
@@ -173,6 +182,26 @@ Refactor → Update Docs → Update ADR → Update ROADMAP and CHANGELOG → Upd
 milestone → Review → Next milestone
 
 Never skip a stage. Build one module at a time.
+
+### Phase handoff scratchpads
+
+Every phase of work gets a **handoff scratchpad** at the repo root, created at the start of the
+phase and kept current until the phase merges. The naming format is:
+
+```
+HANDOFF-[milestone]-[component].md
+```
+
+Examples: `HANDOFF-m6-api.md`, `HANDOFF-m7-wizard.md`, `HANDOFF-m8-canvas.md`.
+
+A scratchpad is a transient companion to `HANDOFF.md` — `HANDOFF.md` is the durable, always-current
+summary; the scratchpad is the fast-moving, phase-specific detail (where things stand, what is
+committed vs uncommitted, the traps that cost time, the corrections applied, the known warts, and the
+exact next steps). Read `AGENT.md` → `HANDOFF.md` before the scratchpad; the scratchpad does not
+repeat them.
+
+Create the scratchpad at the **start** of a phase, update it as work progresses, and delete it (or
+let it be cleaned up) once the phase merges and `HANDOFF.md` has absorbed its durable conclusions.
 
 ## Definition of Done
 
@@ -190,18 +219,40 @@ See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-docume
 
 ---
 
-## Open items carried forward from M6
+## In progress: M7 increment 2 - the rest of the loop
 
-M6 is complete (persistence + HTTP API). Three things were deferred with reasons and remain the
-oldest outstanding work:
+Recommendations, generation and persistence in the Wizard, plus **one API endpoint** the increment
+turned out to need.
 
-- **Optimistic concurrency** (compare-and-swap on `version_number`). Now waiting on nothing but
-  scope - it was deferred from increment 1 for wanting a client to report conflicts to, and this
-  increment is that client. Sketch in `docs/api/future-work.md`; the contract test belongs in
-  `tests/contract/project_repository.py` so it runs against every store.
+`/v1/recommend` returns a suggestion as four display fields and drops the change it describes, so a
+browser had a sentence and no way to act on it. ADR-0013's "applying is a client-side operation"
+was wrong. The fix is `POST /v1/recommend/apply` - stateless like the rest of that surface, taking
+`{project, suggestion_id}` and returning the derived document, computed by the real
+`Suggestion.apply`. See [ADR-0015](docs/architecture/ADR/ADR-0015-applying-a-suggestion.md).
+
+Three rules this increment adds:
+
+1. **The frontend never computes a model change.** `recommendationStore.accept(id)` posts to the
+   API and hands the returned document to `projectStore.replace()`. A TypeScript `applySuggestion`
+   would be a second definition of the model (ADR-0003) that does not re-run `Project.with_*`'s
+   invariants.
+2. **The apply endpoint rebuilds the suggestion set from the submitted draft.** It never trusts an
+   id as a capability - the id is resolved against a set just computed from the caller's own
+   document.
+3. **`unknown_suggestion` (404) is normal, not exceptional.** A stale id and a double-apply both
+   land there. Clients refresh in place from `detail.available` rather than surfacing an error.
+
+## Open items carried forward
+
+Three things were deferred from M6 with reasons and remain outstanding:
+
+- **Optimistic concurrency** (compare-and-swap on `version_number`). Deferred from increment 1 for
+  wanting a client to report conflicts to - M7's Wizard is that client. Sketch in
+  `docs/api/future-work.md`; the contract test belongs in `tests/contract/project_repository.py` so
+  it runs against every store.
 - **A health endpoint.** M9 (deployment) is its consumer.
 - **Authentication.** DPS has no user model anywhere, so adding auth means inventing one - an ADR
   of its own and probably a milestone of its own.
 
 **Until authentication lands, this server must not face a network you do not control.** `dps serve`
-binds loopback by default for that reason.
+binds loopback by default for that reason, and the Wizard inherits the constraint.

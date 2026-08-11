@@ -9,11 +9,11 @@ DAGs, diagrams and documentation.
 
 Everything is derived from one Canonical Project Model. Nothing bypasses it.
 
-> **Status: early.** Milestones M1-M5 are complete: the Canonical Project Model and its file
+> **Status: early.** Milestones M1-M6 are complete: the Canonical Project Model and its file
 > format, the Plugin SDK with the `dps` command, the validation engine, the deterministic
-> recommendation engine, and the Docker Compose artifact generator. M6 has landed its first
-> increment - PostgreSQL persistence and project versioning. There is no UI and no HTTP API yet.
-> See [ROADMAP.md](ROADMAP.md).
+> recommendation engine, the Docker Compose artifact generator, and the backend (PostgreSQL
+> persistence and a FastAPI HTTP API). M7 (the Wizard UI) is in progress. See
+> [ROADMAP.md](ROADMAP.md).
 
 ## Quickstart
 
@@ -203,7 +203,7 @@ dps-api/            dps-api: the FastAPI HTTP API (validate, recommend, generate
 dps-cli/            dps-cli: the `dps` command
 plugins/            one isolated plugin per supported technology (each with its own templates/)
 backend/            reserved (empty)                                       (M6 landed in dps-api/)
-frontend/           Next.js Wizard and Canvas                              (M7, M8)
+frontend/           the Wizard UI (Vite + React + TypeScript)              (M7, in progress)
 deployments/        deployment assets                                      (M9)
 tests/              unit, property and integration suites
 scripts/            developer and CI utilities
@@ -229,6 +229,8 @@ layer implements it.
 | [Recommendation](docs/recommendation/overview.md) | How suggestions are proposed and verified |
 | [Generation](docs/generation/overview.md) | How a validated project becomes Docker Compose |
 | [Backend](docs/backend/overview.md) | Persistence and project versioning |
+| [API](docs/api/overview.md) | The HTTP API the Wizard and Canvas call |
+| [Wizard](docs/wizard/overview.md) | The guided UI for designing an architecture |
 | [CLI](docs/cli/overview.md) | The `dps` command |
 
 ## License

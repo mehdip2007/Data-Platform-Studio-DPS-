@@ -107,6 +107,150 @@ class TestRecommend:
         assert asyncio.run(repository.list_projects()) == ()
 
 
+def fixable_project() -> Project:
+    """A transformation and a warehouse with nothing between them - two suggestions' worth."""
+    return (
+        Project(name="analytics", version="0.1.0")
+        .with_component(
+            Component(id="warehouse", technology="postgres", category=StackCategory.WAREHOUSE)
+        )
+        .with_component(
+            Component(id="models", technology="dbt", category=StackCategory.TRANSFORMATION)
+        )
+    )
+
+
+def first_suggestion_id(client: TestClient, document: dict[str, object]) -> str:
+    body = client.post("/v1/recommend", json={"project": document}).json()
+    assert body["suggestions"], "expected the fixture project to produce suggestions"
+    suggestion_id: str = body["suggestions"][0]["id"]
+    return suggestion_id
+
+
+class TestApplySuggestion:
+    def test_applying_returns_the_derived_project(self, plugin_client: TestClient) -> None:
+        document = document_of(fixable_project())
+        suggestion_id = first_suggestion_id(plugin_client, document)
+
+        response = plugin_client.post(
+            "/v1/recommend/apply",
+            json={"project": document, "suggestion_id": suggestion_id},
+        )
+        assert response.status_code == 200
+
+        connections = response.json()["project"].get("connections", [])
+        assert {c["source"] for c in connections} == {"models"}
+        assert {c["target"] for c in connections} == {"warehouse"}
+
+    def test_the_submitted_draft_is_untouched(self, plugin_client: TestClient) -> None:
+        # The model is immutable and the server holds no draft: applying derives a new project and
+        # returns it, and the caller's document is theirs alone.
+        document = document_of(fixable_project())
+        before = document_of(fixable_project())
+        plugin_client.post(
+            "/v1/recommend/apply",
+            json={
+                "project": document,
+                "suggestion_id": first_suggestion_id(plugin_client, document),
+            },
+        )
+        assert document == before
+
+    def test_the_result_can_be_validated_straight_back(self, plugin_client: TestClient) -> None:
+        # The whole point of returning a document rather than an opaque id: the accept loop is
+        # apply -> validate, with no translation between them.
+        document = document_of(fixable_project())
+        applied = plugin_client.post(
+            "/v1/recommend/apply",
+            json={
+                "project": document,
+                "suggestion_id": first_suggestion_id(plugin_client, document),
+            },
+        ).json()["project"]
+
+        response = plugin_client.post("/v1/validate", json={"project": applied})
+        assert response.status_code == 200
+
+    def test_applying_fixes_the_issue_it_addressed(self, plugin_client: TestClient) -> None:
+        document = document_of(fixable_project())
+        body = plugin_client.post("/v1/recommend", json={"project": document}).json()
+        suggestion = body["suggestions"][0]
+        addressed = suggestion["summary"].split("addressing '")[1].rstrip("'.")
+
+        applied = plugin_client.post(
+            "/v1/recommend/apply",
+            json={"project": document, "suggestion_id": suggestion["id"]},
+        ).json()["project"]
+
+        rules = {
+            issue["rule"]
+            for issue in plugin_client.post("/v1/validate", json={"project": applied}).json()[
+                "issues"
+            ]
+        }
+        assert addressed not in rules
+
+    def test_an_unknown_id_is_404_with_the_current_set(self, plugin_client: TestClient) -> None:
+        document = document_of(fixable_project())
+        response = plugin_client.post(
+            "/v1/recommend/apply",
+            json={"project": document, "suggestion_id": "recommend.nope:a:writes-to:b"},
+        )
+        assert response.status_code == 404
+        body = response.json()
+        assert body["error"] == "unknown_suggestion"
+        assert body["detail"]["suggestion_id"] == "recommend.nope:a:writes-to:b"
+        # Not just an error - the ids that WOULD work, so a client can refresh in place.
+        assert body["detail"]["available"]
+
+    def test_applying_the_same_suggestion_twice_is_404(self, plugin_client: TestClient) -> None:
+        # Documented behaviour, not a bug: the first apply closes the gap, so the second run does
+        # not propose it. Idempotency would mean pretending a fix already in place is available.
+        document = document_of(fixable_project())
+        suggestion_id = first_suggestion_id(plugin_client, document)
+        applied = plugin_client.post(
+            "/v1/recommend/apply",
+            json={"project": document, "suggestion_id": suggestion_id},
+        ).json()["project"]
+
+        again = plugin_client.post(
+            "/v1/recommend/apply",
+            json={"project": applied, "suggestion_id": suggestion_id},
+        )
+        assert again.status_code == 404
+        assert again.json()["error"] == "unknown_suggestion"
+
+    def test_a_malformed_document_is_422_not_404(self, plugin_client: TestClient) -> None:
+        # The body is checked before the id is looked up, so a bad draft does not masquerade as a
+        # missing suggestion.
+        response = plugin_client.post(
+            "/v1/recommend/apply",
+            json={"project": {"nope": True}, "suggestion_id": "anything"},
+        )
+        assert response.status_code == 422
+        assert response.json()["error"] == "invalid_document"
+
+    def test_a_missing_suggestion_id_is_422(self, plugin_client: TestClient) -> None:
+        response = plugin_client.post(
+            "/v1/recommend/apply", json={"project": document_of(fixable_project())}
+        )
+        assert response.status_code == 422
+        assert response.json()["error"] == "invalid_document"
+
+    def test_applying_stores_nothing(
+        self, plugin_client: TestClient, repository: InMemoryProjectRepository
+    ) -> None:
+        document = document_of(fixable_project())
+        plugin_client.post(
+            "/v1/recommend/apply",
+            json={
+                "project": document,
+                "suggestion_id": first_suggestion_id(plugin_client, document),
+            },
+        )
+        assert asyncio.run(repository.list_projects()) == ()
+
+
 class TestGenerate:
     def test_artifacts_come_back_in_the_body(self, plugin_client: TestClient) -> None:
         response = plugin_client.post(

@@ -7,9 +7,69 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 Milestones **M2 - Plugin SDK**, **M3 - Validation**, **M4 - Recommendation**,
-**M5 - Artifact Generator**, and **M6 - Backend** (persistence + HTTP API).
+**M5 - Artifact Generator**, and **M6 - Backend** (persistence + HTTP API). **M7 - Wizard**
+is in progress.
 
 ### Added
+
+**Wizard UI** (`frontend/`, M7 increment 1)
+
+- The first code in DPS that is not Python. A Vite + React + TypeScript single-page application,
+  managed with pnpm alongside the `uv` workspace. The frontend stack is settled in
+  [ADR-0014](docs/architecture/ADR/ADR-0014-frontend-stack.md): Vite is the thinnest stack for a
+  loopback-bound local tool, and it carries forward to M8's Canvas (React Flow) without a rewrite.
+  The README's prior "Next.js" line was explicitly not a commitment.
+- The dev server (`pnpm dev`, port 5173) proxies `/v1` to `dps serve` on `127.0.0.1:8000`, so the
+  API needs no CORS configuration and its "loopback by default, no auth" stance (ADR-0013) is
+  unchanged.
+- API response types are generated from the committed `docs/reference/openapi.json` via
+  `openapi-typescript`, with a drift check in `make check-frontend` and CI - the same convention the
+  Python side uses for `project-model.schema.json`. The client in `src/api/client.ts` is typed for
+  all seven endpoints, exercised by one (`/v1/validate`) in this increment.
+- A project-builder store (Zustand + Immer) holding the draft in the canonical document shape, and
+  a validation store for the report. One store per concern, not one global god-store.
+- A five-step guided form: project metadata, components, connections, environments, review. The
+  Review step assembles the draft as YAML and offers a Validate button that POSTs to `/v1/validate`.
+- On-demand validation rendering each issue as four separate fields (rule, severity, message,
+  remedy), because teaching is a product function - a beginner learns the domain from the issues.
+  Validation runs when the user asks for it, not as they type; validating on edit is increment 2.
+- The accessibility target is WCAG 2.1 AA, enforced statically by `eslint-plugin-jsx-a11y` in CI.
+- `make` targets: `frontend-install`, `frontend-dev`, `frontend-build`, `frontend-test`,
+  `frontend-lint`, `frontend-api-types`, `check-frontend`. A frontend CI job runs lint, typecheck,
+  test, and the API-types drift check.
+- Module documentation under `docs/wizard/` (overview, architecture, api, sequence, limitations,
+  future-work) and ADR-0014 in the index.
+
+**Wizard, increment 2** (`frontend/`, `dps-api`, M7)
+
+- `POST /v1/recommend/apply` - **a new API endpoint**, because the loop could not be closed
+  without one. `/v1/recommend` returns a suggestion as four *display* fields and drops the change
+  it describes, so a browser had a sentence and no way to act on it; ADR-0013's claim that
+  "applying is a client-side operation" was wrong about that. The endpoint takes
+  `{project, suggestion_id}`, rebuilds the suggestion set from the submitted draft, applies the
+  named one with the real `Suggestion.apply`, and returns the derived document. Stateless like the
+  rest of that surface. Model derivation therefore stays in one language (ADR-0003), and an id
+  cannot name a change the recommender would not have proposed for exactly this draft. See
+  ADR-0015.
+- `unknown_suggestion` (404) for an id that is not in a fresh run. That covers two *ordinary*
+  cases, not just typos: an id taken before an unrelated edit, and a suggestion applied twice - the
+  first apply closes the gap, so the next run does not propose it. `detail.available` carries the
+  current ids so a client refreshes in place instead of surfacing an error.
+- Accept a suggestion in the Wizard and watch the issue disappear: apply, then re-validate, then
+  refresh the suggestion list. The browser never computes a model change.
+- Generation: preview and download the rendered `docker-compose.yml`. The Generate button is
+  disabled while the project has errors and says why, because generation is gated (ADR-0011) and a
+  greyed-out button that explains itself teaches more than a 422 does. `validation_failed` and
+  `nothing_generated` are distinguished in the UI - same status, different fixes.
+- Persistence: save a version, list saved projects, browse version history, and load one back.
+  Both numbers are shown side by side, with a caption saying which is unique, because `version` is
+  the author's own string and is *not* unique while `version_number` is.
+- Three more stores - recommendations, generation, persistence - each holding one answer the API
+  gave about the draft. None of them holds the draft; only `projectStore` does.
+- 125 frontend tests, 97% line and 93% branch coverage; 816 Python tests.
+
+Deferred to M7 increment 2: recommendations (accept/apply UI), generation (artifact preview),
+persistence (save, load, version history), and schema-driven component settings forms.
 
 **HTTP API** (`dps-api`, M6 increment 2)
 

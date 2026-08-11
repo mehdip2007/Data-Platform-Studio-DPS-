@@ -11,8 +11,8 @@ falls here before building something that depends on a milestone that has not ha
 | **M3** | Validation | ✅ Done (unreleased) | Compatibility rules that explain *why* an architecture is invalid |
 | **M4** | Recommendation | ✅ Done (unreleased) | Deterministic rule engine, `dps recommend`, AI-advisor port for M10 |
 | **M5** | Artifact Generator | ✅ Done (unreleased) | Docker Compose via Jinja2 templates; the TemplateProvider port |
-| **M6** | Backend | ▶ In progress | Persistence and versioning done; the FastAPI HTTP server in progress |
-| **M7** | Wizard | Planned | Guided UI for beginners |
+| **M6** | Backend | ✅ Done (unreleased) | Persistence and versioning; the FastAPI HTTP API |
+| **M7** | Wizard | ▶ In progress | Guided UI for beginners |
 | **M8** | Canvas | Planned | React Flow canvas for experienced users |
 | **M9** | Deployment | Planned | Incremental, Docker-first deployment |
 | **M10** | AI Copilot | Planned | Conversational architecture design |
@@ -174,18 +174,16 @@ and `--force`; per-connection network segmentation.
 See [docs/generation/](docs/generation/overview.md) and
 [ADR-0011](docs/architecture/ADR/ADR-0011-artifact-generation.md).
 
-## In progress: M6 - Backend
+### M6 - Backend (unreleased)
 
 PostgreSQL persistence and project versioning behind a `ProjectRepository` port, then an HTTP API
-over it. See [ADR-0012](docs/architecture/ADR/ADR-0012-project-persistence.md).
+over it. Two increments, both done.
 
-### Increment 1 - persistence and versioning (done, unreleased)
-
-A **document store, not a relational decomposition**: each saved version is the canonical JSON
-document the codec already writes to a file, in one JSONB column. There is no components table and
-no connections table, because a second mapping between the model and a schema is a second
-representation of one fact - which is what ADR-0003 rejects, and what the codec's round-trip
-property test already makes unnecessary.
+**Increment 1 - persistence and versioning.** A **document store, not a relational decomposition**:
+each saved version is the canonical JSON document the codec already writes to a file, in one JSONB
+column. There is no components table and no connections table, because a second mapping between the
+model and a schema is a second representation of one fact - which is what ADR-0003 rejects, and
+what the codec's round-trip property test already makes unnecessary.
 
 Storage is **append-only**. Every save inserts a new version; nothing updates one. That is the
 immutable model carried into the database, and it makes rollback an append ("load version N, save
@@ -196,8 +194,6 @@ never change, and the repository's monotonic counter, unique per project. Implem
 gap in ADR-0012's own rollback story - "load version N" is impossible when the address can name
 three versions - so the port carries both `load` and `load_version`.
 
-Scope delivered:
-
 - `ProjectRepository` port in `dps.core.ports.projects`, with `InMemoryProjectRepository` as the
   default and test double - the core's first **async** port
 - `dps-backend`: async SQLAlchemy 2.0, the two-table schema, and Alembic migrations
@@ -207,17 +203,13 @@ Scope delivered:
 - CI runs a PostgreSQL service, so the PostgreSQL-only assertions - JSONB storage,
   `SELECT ... FOR UPDATE` under concurrency, and that the migration matches the ORM - actually run
 
-Deferred: optimistic concurrency and retention, both waiting on a client that needs them; typed
-project diffing, which now has a concrete consumer in version history.
+See [ADR-0012](docs/architecture/ADR/ADR-0012-project-persistence.md) and
+[docs/backend/](docs/backend/overview.md).
 
-See [docs/backend/](docs/backend/overview.md).
-
-### Increment 2 - the HTTP API (in progress)
-
-FastAPI over the repository, shipping as an eighth distribution, `dps-api`. The persistence layer
-is already async, so there is no bridge and no thread pool on that path - which is why the port was
-made async in the previous increment, before there was an HTTP server to justify it. The work is in
-the HTTP shape, not the data access.
+**Increment 2 - the HTTP API.** FastAPI over the repository, shipping as an eighth distribution,
+`dps-api`. The persistence layer is already async, so there is no bridge and no thread pool on that
+path - which is why the port was made async in the previous increment, before there was an HTTP
+server to justify it.
 
 The open question from increment 1 - whether validate/recommend/generate address a *stored* project
 or a *submitted* one - is settled in favour of **submitted**, and recorded in
@@ -238,8 +230,6 @@ published schema. There is no API-specific project type, because a second defini
 is a second thing to keep in sync and the round-trip guarantee (ADR-0004) would stop at the HTTP
 boundary.
 
-Scope:
-
 - `dps-api`: the app factory, the two route surfaces, and the error handlers that turn a `DpsError`
   into a response body carrying the message the core already wrote
 - `dps serve`, binding loopback by default because nothing is authenticated
@@ -252,6 +242,85 @@ Deferred, deliberately: optimistic concurrency, a health endpoint, and authentic
 two are scoped to their consumers (a client that can show a conflict; M9's deployment probes). The
 third needs a user model, which DPS does not have anywhere - adding auth means inventing one, and
 that is an ADR of its own.
+
+See [ADR-0013](docs/architecture/ADR/ADR-0013-http-api.md) and [docs/api/](docs/api/overview.md).
+
+## In progress: M7 - Wizard
+
+A guided, form-driven UI for the engineer who is competent in software but new to the data stack.
+The Wizard is DPS's front door ([PRODUCT.md](PRODUCT.md)): the user answers a sequence of questions,
+the Wizard assembles their answers into a Canonical Project Model document, and the user validates
+it - learning the domain from the issues, which each carry *what is wrong, why it matters, and what
+to do* as four separate fields.
+
+M7 is the first code in the repository that is not Python. The frontend stack is settled in
+[ADR-0014](docs/architecture/ADR/ADR-0014-frontend-stack.md): **Vite + React + TypeScript**, with
+pnpm for packages and Zustand + Immer for state. The README's prior "Next.js" line was explicitly
+not a commitment; the ADR records why Vite is the thinnest stack that serves a loopback-bound local
+tool and carries forward to M8's Canvas (React Flow).
+
+The Wizard builds a **draft** that lives in the browser. The operations surface
+(`/v1/validate`, `/v1/recommend`, `/v1/generate`) takes that draft in the body and stores nothing
+(ADR-0013) - which is what the API was designed for. A Vite dev proxy routes `/v1` to
+`127.0.0.1:8000`, so the API needs no CORS configuration and its "loopback by default, no auth"
+stance is unchanged.
+
+API response shapes are generated from the committed `openapi.json` via `openapi-typescript`, with
+a drift check in CI - the same convention the Python side uses for `project-model.schema.json`.
+
+The accessibility target is **WCAG 2.1 AA**, decided up front ([PRODUCT.md](PRODUCT.md)) because it
+is expensive to retrofit, and enforced statically by `eslint-plugin-jsx-a11y`.
+
+### Increment 1 - the teaching loop (in progress)
+
+The core interaction: design (guided form) → validate → read the remedy → edit. Scope:
+
+- The `frontend/` Vite + React + TS application, with pnpm, ESLint (jsx-a11y), Vitest, and the
+  `make frontend-*` / `check-frontend` targets wired in alongside the Python toolchain
+- A CI job for the frontend (setup-node + pnpm, lint, typecheck, test, API-types drift check)
+- A generated API client typed for all seven endpoints, exercised by one (`/v1/validate`)
+- A project-builder store (Zustand + Immer) holding the draft in the canonical document shape
+- A five-step guided form: project metadata, components, connections, environments, review
+- On-demand validation from the Review step, rendering each issue as four separate fields (rule,
+  severity, message, remedy). The user asks; the Wizard does not validate as they type. Automatic
+  validation on edit is increment 2 - the API already supports it (it takes the draft in the body
+  and stores nothing), so this is a UI choice, not an architectural limit
+
+### Increment 2 - the rest of the loop (in progress)
+
+Recommendations (accept/apply), generation (artifact preview and download), and persistence (save,
+load, version history).
+
+Building it found that the loop could not be closed as planned. `/v1/recommend` returns a
+suggestion as four *display* fields - id, rule, summary, components - and the change it describes
+is not among them. The concrete `Suggestion` classes carry it server-side (`AddConnection` has a
+`Connection`; `UpdateComponentTechnology` has a component id and a technology), but the API
+flattened it away, so a browser given a suggestion had nothing to apply. ADR-0013's claim that
+"applying is a client-side operation" was wrong about that.
+
+So this increment adds one API endpoint before the UI work:
+
+```
+POST /v1/recommend/apply   { project, suggestion_id } -> { project: <derived> }
+```
+
+Stateless like the rest of that surface. The server rebuilds the suggestion set from the submitted
+draft, resolves the id against it, applies it with the real `Suggestion.apply`, and returns the
+result - so model derivation stays in one language (ADR-0003) and the id cannot name a change the
+recommender would not have proposed for exactly this draft. See
+[ADR-0015](docs/architecture/ADR/ADR-0015-applying-a-suggestion.md).
+
+Scope:
+
+- `POST /v1/recommend/apply`, with `unknown_suggestion` as a 404 for a stale or already-applied id
+- Three more frontend stores, one per answer the API gives: recommendations, generation,
+  persistence. None of them holds the draft; only `projectStore` does
+- Accept a suggestion, watch the issue disappear; preview and download generated artifacts; save,
+  load, and browse version history with both version numbers shown honestly
+
+Deferred: batch apply (needs a partial-success response shape), autosave (would fill an append-only
+history with keystrokes), and schema-driven component settings (needs an endpoint exposing plugin
+settings schemas, which does not exist).
 
 ## Deferred, with a reason
 

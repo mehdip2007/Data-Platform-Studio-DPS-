@@ -14,9 +14,21 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from dps.api.dependencies import GeneratorDep, ProjectBody, RecommenderDep, ValidatorDep
+from dps.api.dependencies import (
+    ApplyBody,
+    GeneratorDep,
+    ProjectBody,
+    RecommenderDep,
+    ValidatorDep,
+)
 from dps.api.errors import ApiError
-from dps.api.schemas import GenerateResponse, RecommendResponse, ValidateResponse
+from dps.api.schemas import (
+    GenerateResponse,
+    ProjectDocument,
+    RecommendResponse,
+    ValidateResponse,
+)
+from dps.core.serialization import project_to_document
 
 __all__ = ["router"]
 
@@ -60,6 +72,60 @@ def recommend(
     """
     report = validator.validate(project)
     return RecommendResponse.of(project.name, recommender.recommend(project, report.issues))
+
+
+@router.post(
+    "/recommend/apply",
+    response_model=ProjectDocument,
+    summary="Apply one suggestion to a submitted project",
+)
+def apply_suggestion(
+    command: ApplyBody,
+    validator: ValidatorDep,
+    recommender: RecommenderDep,
+) -> ProjectDocument:
+    """Apply one suggestion and return the derived project.
+
+    The suggestion set is **rebuilt from the submitted draft** rather than trusted from the
+    caller. That is what makes the id safe to accept: it is resolved against a set the server just
+    computed from the caller's own document, so it cannot name a change the recommender would not
+    have proposed for exactly this project. There is no token to forge and no state to
+    desynchronise (ADR-0015).
+
+    The change itself is computed by ``Suggestion.apply``, which wraps exactly one
+    ``Project.with_*`` derivation and therefore re-runs every invariant (ADR-0010). This is the
+    reason the endpoint exists at all: a browser reimplementing it would be a second definition of
+    the model that does not.
+
+    Stores nothing, like the rest of this surface. The caller swaps its draft for the returned
+    document and calls ``/v1/validate`` to see the new issue list.
+
+    Raises:
+        ApiError: 404 ``unknown_suggestion``, when the id is not in a fresh run over this draft.
+            That covers two ordinary cases, not just typos: an id taken before an unrelated edit,
+            and a suggestion applied twice - the first apply closes the gap it addressed, so the
+            next run does not propose it. ``detail.available`` carries the current ids so a client
+            can refresh in place instead of guessing.
+    """
+    report = recommender.recommend(command.project, validator.validate(command.project).issues)
+    suggestion = report.by_id(command.suggestion_id)
+
+    if suggestion is None:
+        raise ApiError(
+            404,
+            "unknown_suggestion",
+            f"No suggestion {command.suggestion_id!r} for this project. Suggestion ids are "
+            f"computed from the project they are proposed for, so one taken from an earlier "
+            f"draft will not be found after the draft changes - and a suggestion that has "
+            f"already been applied is no longer proposed, because the gap it addressed is "
+            f"closed. Call /v1/recommend again to get the current set.",
+            {
+                "suggestion_id": command.suggestion_id,
+                "available": [candidate.id for candidate in report.suggestions],
+            },
+        )
+
+    return ProjectDocument(project=project_to_document(suggestion.apply(command.project)))
 
 
 @router.post(

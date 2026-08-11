@@ -43,11 +43,21 @@ storing it.
 `/v1/generate` writes nothing. The server has no output directory and no business choosing a path
 on the client's machine.
 
-### Suggestions are not applied server-side
+### Applying a suggestion means sending the draft back
 
-`/v1/recommend` returns suggestions; there is no `POST /v1/apply`. The server does not hold the
-draft, so it has nothing to apply a suggestion to. The client edits its own copy and validates
-again.
+`/v1/recommend/apply` takes the draft *and* the suggestion id, because the server holds no draft to
+apply anything to. It rebuilds the suggestion set from what you send, applies the one you named,
+and returns the derived document; you then call `/v1/validate` yourself if you want the new issue
+list.
+
+Two consequences that surprise people, both deliberate (ADR-0015):
+
+- **A stale id is a 404.** Ids are computed from the project they were proposed for, so one taken
+  before an unrelated edit will not resolve afterwards. `detail.available` carries the current set.
+- **Applying the same suggestion twice is a 404.** The first apply closed the gap, so the second
+  run does not propose it.
+
+Only one suggestion per call. Batch application is in [future-work.md](future-work.md).
 
 ### The plugin set is frozen at startup
 

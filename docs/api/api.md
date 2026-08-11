@@ -69,8 +69,45 @@ have to make two calls. Every suggestion offered has already been verified by ap
 re-validating (ADR-0010) - `rejected` is what failed that check, reported rather than hidden so a
 rule author can see their rule misfiring.
 
-Applying a suggestion is a client-side operation: the client edits its draft and calls `/v1/validate`
-again. The server does not hold the draft, so it has nothing to apply a suggestion *to*.
+A suggestion is four display fields. The change it describes is **not** in it - to apply one, post
+it back to `/v1/recommend/apply` with the draft (ADR-0015).
+
+### `POST /v1/recommend/apply`
+
+```json
+{ "project": <document>, "suggestion_id": "recommend.connect-warehouse-source:models:writes-to:warehouse" }
+```
+
+```json
+{ "project": <derived document> }
+```
+
+Stateless like the rest of this surface: the server rebuilds the suggestion set from the submitted
+draft, looks the id up in it, applies it, and returns the result. It stores nothing. The id is not
+a capability - it is resolved against a set the server just computed from the caller's own
+document, so it cannot name a change the recommender would not have proposed for exactly this
+draft.
+
+The client swaps its draft for the returned document and calls `/v1/validate` to see the new issue
+list.
+
+An id that is not in a fresh run is a `404`:
+
+```json
+{
+  "error": "unknown_suggestion",
+  "message": "No suggestion '...' for this project. Suggestion ids are computed from the project they are proposed for, so one taken from an earlier draft will not be found after the draft changes. Call /v1/recommend again to get the current set.",
+  "detail": { "suggestion_id": "...", "available": ["..."] }
+}
+```
+
+That is the stale-UI case, and it is ordinary rather than exceptional: the user takes a suggestion,
+edits something else, then clicks Accept. `detail.available` is there so a client can refresh in
+place.
+
+**Applying the same suggestion twice is a `404`, and that is correct** - the first apply closes the
+gap it addressed, so the next run does not propose it. Treating it as idempotent would mean
+pretending a fix already in place is still available.
 
 ### `POST /v1/generate`
 
@@ -189,6 +226,7 @@ Every non-2xx response, without exception:
 | `error` | Code | Raised by |
 |---|---|---|
 | `project_not_found` | `404` | `ProjectNotFoundError` |
+| `unknown_suggestion` | `404` | `/v1/recommend/apply`, when the id is not in a fresh run |
 | `invalid_document` | `422` | The codec, on a body that is not a project |
 | `validation_failed` | `422` | `/v1/generate` on a project with errors |
 | `nothing_generated` | `422` | `/v1/generate` when no plugin had a template |

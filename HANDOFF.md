@@ -5,15 +5,14 @@ See `AGENT.md` for the durable project constitution; this file is the fast-movin
 
 ## Current progress
 
-Milestones **M1-M5 are complete and merged to `main`** (PRs #1-#4), as is **M6's first increment -
-persistence and versioning** (PR #5). **M6's second increment - the HTTP API - is complete in the
-working tree** (`m6-api` branch): `dps-api` package, endpoint + serve tests, `dps serve`, and a
-committed OpenAPI schema. ADR-0013 and `docs/api/` are committed; the code is committed in three
-follow-up commits and awaiting push + PR.
+Milestones **M1-M6 are complete and merged to `main`** (PRs #1-#6). **M7 - the Wizard** is in
+progress on the `m7-wizard` branch: the documentation is written (ADR-0014, `docs/wizard/`, living
+docs) and the implementation is next.
 
-Eight distributions live in one uv workspace under the `dps` namespace package: `dps-core`,
+Eight Python distributions live in one uv workspace under the `dps` namespace package: `dps-core`,
 `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-generation`, `dps-backend`,
-`dps-api`, `dps-cli`.
+`dps-api`, `dps-cli`. The `frontend/` directory is a separate Vite + React + TypeScript application,
+managed with pnpm — the first non-Python code in DPS.
 
 - **M1 - Core**: the immutable Canonical Project Model, its YAML/JSON codec, JSON Schema, and
   migrations. `core/` never imports outward (ADR-0001); technologies are opaque plugin ids the
@@ -30,89 +29,75 @@ Eight distributions live in one uv workspace under the `dps` namespace package: 
   via Jinja2 plugin templates, through the `TemplateProvider` port. Plugin templates render only
   the technology-specific fragment; the engine owns the structural fields. `dps generate`, gated on
   validation. See ADR-0011.
-- **M6 increment 1 - Persistence**: `dps-backend`, a versioned **document store**. Each version is
-  the canonical JSON document the codec produces, in one JSONB column - no components table, no
-  connections table. Append-only, so rollback is "load version N, save it". `ProjectRepository` in
-  `dps.core.ports.projects` is the core's first **async** port. `dps projects
-  save|list|versions|load|delete`. See ADR-0012 and `docs/backend/overview.md`.
-- **M6 increment 2 - HTTP API**: `dps-api`, FastAPI over the `ProjectRepository` and the three
-  engines. Two surfaces that do not know about each other: operations (`/v1/validate`,
-  `/v1/recommend`, `/v1/generate`) take a project in the body and store nothing; persistence
-  (`/v1/projects/...`) saves and does not validate. The wire format is the canonical document - no
-  API-specific project type. One error body shape for every non-2xx. `dps serve` binds loopback by
-  default. Committed OpenAPI schema with a drift check. See ADR-0013 and `docs/api/`.
-
-## Completed subtasks (previous session)
-
-- Reviewed the merged M5 work and gave PR #4 a real title and body (it had the auto-generated
-  "Worktree m5 artifact generator").
-- Finished the `ProjectRepository` port that was left as an uncommitted draft: moved
-  `ProjectNotFoundError` into `dps.core.errors` with the rest, added `load_version`, and made
-  `load` resolve an ambiguous version string to the newest match.
-- Built `dps-backend` end to end: tables, engine/session/schema, repository, Alembic migration.
-- Wrote one behavioural contract run against both repository implementations, and `dps projects`.
-- Wrote `docs/backend/` and updated README / ROADMAP / CHANGELOG / AGENT / HANDOFF.
+- **M6 - Backend**: `dps-backend` (a versioned document store, append-only, the core's first async
+  port) and `dps-api` (FastAPI over the repository and the three engines). Two surfaces that do not
+  know about each other: operations (`/v1/validate`, `/v1/recommend`, `/v1/generate`) take a project
+  in the body and store nothing; persistence (`/v1/projects/...`) saves and does not validate. The
+  wire format is the canonical document - no API-specific project type. `dps serve` binds loopback
+  by default. Committed OpenAPI schema with a drift check. See ADR-0012, ADR-0013, `docs/backend/`,
+  `docs/api/`.
+- **M7 - Wizard (in progress)**: a Vite + React + TS SPA in `frontend/`, the first non-Python code.
+  Guided form for beginners: design → validate → read the remedy → edit. The dev server proxies
+  `/v1` to `dps serve`; no CORS on the API. API types generated from `openapi.json` with a drift
+  check. WCAG 2.1 AA. See ADR-0014 and `docs/wizard/`.
 
 ## Completed subtasks (this session)
 
-- PRs #4 (M5) and #5 (M6 increment 1) both merged. **No rebase was needed:** #5 was merged into the
-  M5 branch *before* #4 was merged into `main`, so #4 carried both milestones across in one go.
-  `git log origin/main..m6-backend` is empty. The stacked branches can be deleted whenever.
-- Ignored agent tool scratch directories. `ruff format --check` covers Python inside Markdown, so
-  an untracked plan file with a code fence in it failed `make check` on the laptop while CI - which
-  checks out clean - stayed green. A gate that fails on only one machine is worse than no gate.
-- Settled the open API-shape question and wrote **ADR-0013**, `docs/api/` (the mandated six), and
-  these living documents - all before any `dps-api` code, per the standing convention.
+- Synced `main` with the merged M6 PR (#6). M6 is fully landed — both increments.
+- Wrote **ADR-0014** (frontend stack: Vite + React + TS, pnpm, dev proxy, generated API types,
+  Zustand + Immer, WCAG 2.1 AA) and added it to the ADR index.
+- Wrote `docs/wizard/` (overview, architecture, api, sequence, limitations, future-work).
+- Updated living docs: README (status banner, layout table, docs table), ROADMAP (M6 done, M7
+  in progress with full scope), AGENT.md (phase, commands, two new architectural facts), CHANGELOG
+  (M7 increment 1 block), this file.
+- All documentation committed before any frontend code, per the standing convention.
 
 ## Next steps
 
-1. **Push `m6-api` and open a PR against `main`.** `main` already has M5 and M6 increment 1, so the
-   diff is increment 2 only. No rebase needed.
-2. **Watch CI.** It runs a `postgres:16` service, so the 27 locally-skipped integration tests
-   actually execute. Nothing in this increment touches the repository, so they should stay green.
-3. **Then: optimistic concurrency** - compare-and-swap on `version_number`. It is the oldest
-   outstanding item; it was deferred from increment 1 for wanting a client to report conflicts to,
-   and that reason expires the moment this lands. Sketch in `docs/api/future-work.md`; the contract
-   test belongs in `tests/contract/project_repository.py` so it runs against every store.
+**M7 increment 1 implementation**, in build order that keeps `make check` green throughout:
 
-Explicitly still **out of scope**: a health endpoint (M9 is its consumer) and authentication (DPS
-has no user model; adding auth means inventing one - its own ADR, probably its own milestone). The
-last means **this server must not face a network you do not control**; `dps serve` binds loopback by
-default because of it.
+1. `frontend/` Vite + React + TS scaffold: `package.json`, `vite.config.ts` (proxy), `tsconfig.json`
+   (strict), `eslint.config.js` (flat, jsx-a11y), `vitest.config.ts`, `index.html`, `src/main.tsx`
+2. `make` targets (`frontend-install`, `frontend-dev`, `frontend-build`, `frontend-test`,
+   `frontend-lint`, `frontend-api-types`, `check-frontend`) and a frontend CI job
+3. Generated API client (`openapi-typescript` on `openapi.json` → `openapi.d.ts`) + `model.ts`
+4. Project-builder store (Zustand + Immer) + validation store + tests
+5. Five-step guided wizard UI (meta, components, connections, environments, review) + tests
+6. IssueCard / IssueList (four fields: rule, severity, message, remedy) + wire into ReviewStep
+7. Integration test + verify `make check` and `make check-frontend` both green
+8. Push `m7-wizard`, open PR
 
-## Two decisions made while implementing, worth knowing about
+Then **M7 increment 2**: recommendations (accept/apply), generation (artifact preview), persistence
+(save/load/version history), schema-driven component settings.
 
-**ADR-0012 was amended, not superseded.** Implementing it found that its own rollback story -
-"revert to version N is load version N and save it as N+1" - is impossible with only
-`load(name, version)`, because the author's version string is explicitly non-unique. The port
-gained `load_version`, and the ADR gained a "Why there are two loads" section. Editing rather than
-superseding was acceptable *only* because ADR-0012 has never been merged or published; a landed
-ADR would need a new one.
+## Decisions made this session, worth knowing about
 
-**Column types are dialect-portable, and that is a testing decision.** `Uuid`,
-`JSON().with_variant(JSONB(), "postgresql")`, and a client-side timestamp mean the repository
-contract runs in-process against SQLite - the same class, the same SQL - so `dps.backend` reaches
-100% coverage with no database service. PostgreSQL remains the only production target. Do not read
-the portable types as multi-database support.
+**The frontend stack is Vite, not Next.js.** The README said "Next.js"; PRODUCT.md explicitly said
+that was not a commitment and the stack should be decided in an ADR at M7. ADR-0014 records why
+Vite wins: DPS is a loopback-bound local tool, not a site — SSR, a Node server, and SEO are all
+cost with no benefit here. Vite's dev proxy solves the no-CORS gap without touching the API. The
+Canvas (M8) shares the stack (React Flow is React).
+
+**The dev proxy replaces CORS.** The Vite dev server (`:5173`) proxies `/v1` to `dps serve`
+(`:8000`). From the browser, every request is same-origin. ADR-0013's "loopback by default, no
+auth, no CORS" stance is unchanged — the frontend adds no network listener of its own in production
+(it is static files).
+
+**API types are generated and drift-checked.** `openapi-typescript` reads the committed
+`openapi.json` and emits `src/api/openapi.d.ts`. `make check-frontend` (and CI) run it in `--check`
+mode. This mirrors `make schema-check` — a committed artifact is the source of truth, and a silent
+drift is a CI failure.
 
 ## Open bugs
 
-None known. `make check` is clean.
-
-**Unverified:** the PostgreSQL integration tests have never actually executed - no Docker daemon
-was available on the machine they were written on. They are statically clean and skip correctly
-without `$DPS_DATABASE_URL`. CI now runs a `postgres:16` service, so the next push is their first
-real run. The likeliest snag is the `_migrated` fixture, which is synchronous on purpose because
-Alembic's `env.py` calls `asyncio.run`.
+None known. `make check` is clean (807 Python tests, 27 skipped, 98.38% coverage). The frontend
+suite does not exist yet — it is Phase 2.
 
 ## Housekeeping notes
 
-- Another session was writing in this worktree concurrently and left a parallel implementation of
-  the same milestone (`models.py`, `database.py`). It was merged rather than discarded: its
-  portable column types and client-side timestamps won, the async-URL guard and the Alembic
-  migration stayed. Worth checking nothing else of that session's work is in flight.
 - Untracked-but-intentionally-not-added: `AGENT copy.md`, `claude_code_zai_env.sh`, and tool-config
   directories (`.claude/`, `.serena/`, `.zcode/`, `.github/agents|hooks|skills/`). Leave them
   untracked unless separately asked.
 - Local/remote feature branches `m3-validation` and `m4-recommendation` still exist post-merge and
   have not been deleted (not requested).
+- The PostgreSQL integration tests' first real CI run came with PR #6 (M6). No issues reported.
