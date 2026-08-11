@@ -328,7 +328,9 @@ These are known gaps that are waiting on something specific rather than on time:
 
 - **Per-environment component overrides** - needs an ADR on merge semantics before it is written
   ([future-work](docs/project-model/future-work.md))
-- **Typed project diffing** - waiting on a concrete consumer, so its shape is not guessed
+- **Typed project diffing** - **it now has its consumer.** ADR-0016 made a save conflict
+  detectable, and resolving one means "load theirs, reapply mine", which wants a diff and a guided
+  reapply rather than a wholesale replace. This is the next thing worth designing
 - **Publishing `dps-core` and `dps-plugin-sdk` to PyPI** - the gate on third-party plugins
   existing at all, waiting on the manifest format holding still across a few more plugins
 - **The plugin authoring guide** - waiting on a second and third plugin, so it documents what was

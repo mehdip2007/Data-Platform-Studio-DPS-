@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.exc import InterfaceError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from dps.core.errors import DpsError, ProjectNotFoundError
+from dps.core.errors import DpsError, ProjectNotFoundError, VersionConflictError
 
 if TYPE_CHECKING:
     from fastapi import FastAPI, Request
@@ -110,6 +110,23 @@ async def _handle_project_not_found(_request: Request, exc: Exception) -> JSONRe
     return _body(404, "project_not_found", str(error), detail)
 
 
+async def _handle_version_conflict(_request: Request, exc: Exception) -> JSONResponse:
+    """409: the project moved while the caller was editing.
+
+    409 rather than 412, which is the letter of the spec for a failed ``If-Match``. The state that
+    failed is the resource's version, which is what 409 describes, and the client's recovery is a
+    merge rather than a retry. ``detail.actual`` is what makes that recovery possible - it names
+    the version to load (ADR-0016).
+    """
+    error = cast("VersionConflictError", exc)
+    return _body(
+        409,
+        "version_conflict",
+        str(error),
+        {"name": error.name, "expected": error.expected, "actual": error.actual},
+    )
+
+
 async def _handle_store_unavailable(_request: Request, exc: Exception) -> JSONResponse:
     """503: the request was fine, the server is not.
 
@@ -184,6 +201,7 @@ def install_error_handlers(app: FastAPI) -> None:
     """
     app.add_exception_handler(ApiError, _handle_api_error)
     app.add_exception_handler(ProjectNotFoundError, _handle_project_not_found)
+    app.add_exception_handler(VersionConflictError, _handle_version_conflict)
     app.add_exception_handler(OperationalError, _handle_store_unavailable)
     app.add_exception_handler(InterfaceError, _handle_store_unavailable)
     app.add_exception_handler(RequestValidationError, _handle_request_validation)

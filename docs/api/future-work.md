@@ -4,28 +4,26 @@ Ordered by when it is likely to be needed, not by size.
 
 ## Next
 
-### Optimistic concurrency
+### Merging two versions
 
-Compare-and-swap on `version_number`: the client sends the version it edited, the server refuses
-the save if that is no longer the newest.
+Optimistic concurrency landed in ADR-0016, so a conflict is now *detected*. What a user does about
+it is still manual: load the newer version, reapply the change, save again.
 
-```
-POST /v1/projects
-If-Match: 3
+A diff between the two versions, and a guided reapply, is the obvious next step - and it needs
+typed project diffing, which ROADMAP has been deferring for want of a concrete consumer. This is
+that consumer.
 
-409 Conflict
-{ "error": "version_conflict",
-  "message": "...",
-  "detail": { "expected": 3, "actual": 5 } }
-```
+### `If-Match` on delete
 
-This was deliberately held back from M6 increment 1, because a conflict needs a client to report it
-to, and then scoped out of increment 2. It is now the oldest outstanding item and the one most
-likely to matter first: the Canvas will have two people in the same project sooner than anyone
-plans for.
+`DELETE /v1/projects/{name}` removes a project and its whole history unconditionally. The same
+header would let a client say "delete only if it is still at the version I looked at". Worth doing
+when delete gets a UI - the Wizard has no delete button today.
 
-The store already has what it needs. `SELECT ... FOR UPDATE` serialises the numbering; the missing
-piece is comparing the client's expectation inside that same transaction.
+### Real-time conflict awareness
+
+A conflict is detected at save time, which is the last possible moment. "Someone else is editing
+this" would move the discovery earlier, and needs a channel the API does not have (SSE or
+websockets).
 
 ### A health endpoint
 

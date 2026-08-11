@@ -193,3 +193,127 @@ class TestWithoutAStore:
         body = storeless_client.get("/v1/projects").json()
         assert "DPS_DATABASE_URL" in body["message"]
         assert "/v1/validate" in body["message"]
+
+
+class TestOptimisticConcurrency:
+    """`If-Match` on save, and the 409 that closes the lost-edit path (ADR-0016)."""
+
+    def test_a_save_returns_an_etag_for_the_version_it_wrote(self, client: TestClient) -> None:
+        response = client.post("/v1/projects", json={"project": document_of(a_project())})
+        assert response.headers["ETag"] == '"1"'
+
+    def test_a_load_returns_the_etag_of_the_version_it_returned(self, client: TestClient) -> None:
+        save(client)
+        save(client)
+        assert client.get("/v1/projects/analytics").headers["ETag"] == '"2"'
+        assert client.get("/v1/projects/analytics/versions/1").headers["ETag"] == '"1"'
+
+    def test_the_etag_matches_the_document_that_came_with_it(self, client: TestClient) -> None:
+        # The whole point of resolving the version number before loading: a client that saves
+        # with this ETag must have been editing exactly this document.
+        save(client, a_project(version="1.0.0"))
+        save(client, a_project(version="2.0.0"))
+        response = client.get("/v1/projects/analytics?version=1.0.0")
+        assert response.headers["ETag"] == '"1"'
+        assert response.json()["project"]["version"] == "1.0.0"
+
+    def test_saving_without_if_match_still_appends(self, client: TestClient) -> None:
+        # M6 behaviour is the default. A client that has never heard of ADR-0016 keeps working.
+        save(client)
+        save(client)
+        assert save(client)["version_number"] == 3
+
+    def test_a_matching_if_match_appends(self, client: TestClient) -> None:
+        save(client)
+        response = client.post(
+            "/v1/projects",
+            json={"project": document_of(a_project())},
+            headers={"If-Match": '"1"'},
+        )
+        assert response.status_code == 201
+        assert response.json()["version_number"] == 2
+
+    def test_a_stale_if_match_is_409_and_names_the_version_to_load(
+        self, client: TestClient
+    ) -> None:
+        save(client)
+        save(client)
+
+        response = client.post(
+            "/v1/projects",
+            json={"project": document_of(a_project())},
+            headers={"If-Match": '"1"'},
+        )
+        assert response.status_code == 409
+        body = response.json()
+        assert body["error"] == "version_conflict"
+        assert body["detail"] == {"name": "analytics", "expected": 1, "actual": 2}
+        assert "Load version 2" in body["message"]
+
+    def test_a_refused_save_stores_nothing(self, client: TestClient) -> None:
+        save(client)
+        client.post(
+            "/v1/projects",
+            json={"project": document_of(a_project())},
+            headers={"If-Match": '"99"'},
+        )
+        assert len(client.get("/v1/projects/analytics/versions").json()["versions"]) == 1
+
+    def test_if_match_zero_means_must_not_exist_yet(self, client: TestClient) -> None:
+        created = client.post(
+            "/v1/projects",
+            json={"project": document_of(a_project())},
+            headers={"If-Match": '"0"'},
+        )
+        assert created.status_code == 201
+
+        again = client.post(
+            "/v1/projects",
+            json={"project": document_of(a_project())},
+            headers={"If-Match": '"0"'},
+        )
+        assert again.status_code == 409
+
+    def test_the_etag_round_trips_from_load_to_save(self, client: TestClient) -> None:
+        # The workflow a client actually performs, with no string handling of its own.
+        save(client)
+        loaded = client.get("/v1/projects/analytics")
+        response = client.post(
+            "/v1/projects",
+            json=loaded.json(),
+            headers={"If-Match": loaded.headers["ETag"]},
+        )
+        assert response.status_code == 201
+
+    def test_an_unquoted_tag_is_accepted(self, client: TestClient) -> None:
+        save(client)
+        response = client.post(
+            "/v1/projects",
+            json={"project": document_of(a_project())},
+            headers={"If-Match": "1"},
+        )
+        assert response.status_code == 201
+
+    def test_a_weak_tag_is_refused_rather_than_compared_weakly(self, client: TestClient) -> None:
+        save(client)
+        response = client.post(
+            "/v1/projects",
+            json={"project": document_of(a_project())},
+            headers={"If-Match": 'W/"1"'},
+        )
+        assert response.status_code == 400
+        assert response.json()["error"] == "invalid_if_match"
+        assert "weak" in response.json()["message"]
+
+    def test_a_malformed_tag_is_refused_not_ignored(self, client: TestClient) -> None:
+        # Ignoring it would silently drop the protection the client asked for - it would look
+        # like it worked, which is the worst available outcome.
+        save(client)
+        response = client.post(
+            "/v1/projects",
+            json={"project": document_of(a_project())},
+            headers={"If-Match": "not-a-number"},
+        )
+        assert response.status_code == 400
+        assert response.json()["error"] == "invalid_if_match"
+        assert len(client.get("/v1/projects/analytics/versions").json()["versions"]) == 1

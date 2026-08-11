@@ -16,16 +16,49 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Query, Response, status
 
-from dps.api.dependencies import ProjectBody, RepositoryDep
+from dps.api.dependencies import ExpectedVersion, ProjectBody, RepositoryDep
 from dps.api.schemas import (
     ProjectDocument,
     ProjectsResponse,
     SavedVersion,
     VersionsResponse,
 )
+from dps.core.errors import ProjectNotFoundError
+from dps.core.ports import ProjectRepository, ProjectVersionInfo
 from dps.core.serialization import project_to_document
 
 __all__ = ["router"]
+
+
+async def _target_version(
+    repository: ProjectRepository, name: str, version: str | None
+) -> ProjectVersionInfo:
+    """Resolve a name and an optional author version string to one exact stored version.
+
+    One helper rather than a ``try`` in the route, so route handlers still catch nothing. It owns
+    the whole lookup, including the one wrinkle: ``list_versions`` knows nothing about the version
+    string, so its "no such project" has to be re-raised carrying the version the caller actually
+    asked for. Widening the miss to "no such project" would lose what they were looking for -
+    which the error type is built to preserve, and which a test pins.
+
+    Raises:
+        ProjectNotFoundError: If the project does not exist, or no stored version carries
+            ``version``.
+    """
+    try:
+        versions = await repository.list_versions(name)
+    except ProjectNotFoundError:
+        if version is None:
+            raise
+        raise ProjectNotFoundError(name, version=version) from None
+
+    if version is None:
+        return versions[0]
+    for candidate in versions:
+        if candidate.version == version:
+            return candidate
+    raise ProjectNotFoundError(name, version=version)
+
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -36,14 +69,28 @@ router = APIRouter(prefix="/projects", tags=["projects"])
     status_code=status.HTTP_201_CREATED,
     summary="Save a project as a new version",
 )
-async def save(project: ProjectBody, repository: RepositoryDep) -> SavedVersion:
+async def save(
+    project: ProjectBody,
+    repository: RepositoryDep,
+    response: Response,
+    expected: ExpectedVersion = None,
+) -> SavedVersion:
     """Store a project. Always appends; there is no update.
 
-    Concurrent saves both succeed and both get a version - the store serialises the numbering so
-    neither is lost. Neither client is told the other happened, which is the gap optimistic
-    concurrency will close.
+    Send ``If-Match: "<version_number>"`` - the ETag from the load - to refuse the save if someone
+    else stored a version in the meantime. Without it the save appends unconditionally, which is
+    what a single-user caller wants and what every pre-ADR-0016 client does.
+
+    The response carries an ``ETag`` for the version just written, so a client can save repeatedly
+    without re-reading.
+
+    Raises:
+        VersionConflictError: 409, when ``If-Match`` names a version that is no longer newest.
+            ``detail.actual`` names the version to load. Not raised without the header.
     """
-    return SavedVersion.of(await repository.save(project))
+    info = await repository.save(project, expected_version_number=expected)
+    response.headers["ETag"] = f'"{info.version_number}"'
+    return SavedVersion.of(info)
 
 
 @router.get(
@@ -68,6 +115,7 @@ async def list_projects(repository: RepositoryDep) -> ProjectsResponse:
 async def load(
     name: str,
     repository: RepositoryDep,
+    response: Response,
     version: str | None = Query(
         default=None,
         description=(
@@ -82,7 +130,15 @@ async def load(
     The returned document can be posted straight back to this endpoint or to any operation with no
     translation, because it is the same canonical document throughout.
     """
-    return ProjectDocument(project=project_to_document(await repository.load(name, version)))
+    # Resolved to an exact version_number first, then loaded by it - rather than calling
+    # repository.load() and asking for the newest number separately. Two queries either way, but
+    # this way the document and the ETag are guaranteed to be the same version. The other order
+    # has a window: a concurrent save between the two calls would return an ETag newer than the
+    # document, and the client would then save against a version it never saw (ADR-0016).
+    target = await _target_version(repository, name, version)
+    response.headers["ETag"] = f'"{target.version_number}"'
+    document = project_to_document(await repository.load_version(name, target.version_number))
+    return ProjectDocument(project=document)
 
 
 @router.get(
@@ -107,12 +163,15 @@ async def load_version(
     name: str,
     version_number: int,
     repository: RepositoryDep,
+    response: Response,
 ) -> ProjectDocument:
     """Exactly that version - the address to use for anything reproducible.
 
     Rollback is this call followed by a save, which appends rather than destroys.
     """
     document = project_to_document(await repository.load_version(name, version_number))
+    # The address IS the entity tag here, so no second query is needed.
+    response.headers["ETag"] = f'"{version_number}"'
     return ProjectDocument(project=document)
 
 

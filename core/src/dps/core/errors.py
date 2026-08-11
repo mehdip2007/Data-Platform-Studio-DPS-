@@ -31,6 +31,7 @@ __all__ = [
     "SerializationError",
     "UnknownComponentReferenceError",
     "UnsupportedSchemaVersionError",
+    "VersionConflictError",
 ]
 
 
@@ -184,6 +185,53 @@ class ProjectNotFoundError(DpsError, LookupError):
     def __str__(self) -> str:
         # LookupError.__str__ would render the message with surrounding quotes.
         return str(self.args[0])
+
+
+class VersionConflictError(DpsError):
+    """A save expected the project to be at one version, and it was at another.
+
+    Raised only when a caller supplied ``expected_version_number``. Without one, saving appends
+    unconditionally and this never fires (ADR-0016).
+
+    Attributes:
+        name: The project the save was for.
+        expected: The version number the caller believed was newest.
+        actual: The version number that is actually newest. ``0`` when the project does not exist.
+    """
+
+    def __init__(self, name: str, expected: int, actual: int) -> None:
+        self.name = name
+        self.expected = expected
+        self.actual = actual
+
+        if expected == 0:
+            what = (
+                f"Project {name!r} already exists and is at version {actual}, but this save "
+                f"expected to create it."
+            )
+            why = (
+                "Saving now would append to a project someone else started rather than creating "
+                "your own."
+            )
+            remedy = f"Load version {actual} to see what is there, or save under another name."
+        elif actual == 0:
+            what = (
+                f"Project {name!r} does not exist, but this save expected it at version {expected}."
+            )
+            why = "It was deleted while you were editing, so there is no version to append to."
+            remedy = "Save without an expectation to recreate it."
+        else:
+            what = (
+                f"Project {name!r} is at version {actual}, not the version {expected} this save "
+                f"expected."
+            )
+            why = (
+                "Someone else saved while you were editing, so saving now would append work "
+                "derived from an older version and silently revert theirs."
+            )
+            remedy = f"Load version {actual}, reapply your change, and save again."
+
+        super().__init__(f"{what} {why} {remedy}")
 
 
 class SerializationError(DpsError):

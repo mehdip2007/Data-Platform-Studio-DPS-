@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from dps.core.errors import ProjectNotFoundError
+from dps.core.errors import ProjectNotFoundError, VersionConflictError
 from dps.core.serialization.codec import project_from_document, project_to_document
 
 if TYPE_CHECKING:
@@ -93,15 +93,26 @@ class ProjectRepository(Protocol):
     deriving a new one via ``with_*``, and saving the result. See ADR-0012.
     """
 
-    async def save(self, project: Project) -> ProjectVersionInfo:
+    async def save(
+        self, project: Project, *, expected_version_number: int | None = None
+    ) -> ProjectVersionInfo:
         """Store a project as a new version.
 
         Args:
             project: The project to store. If a project with the same ``name`` already exists,
                 this becomes its next version; otherwise it is version 1.
+            expected_version_number: The version the caller believes is newest. ``None`` - the
+                default - appends unconditionally, which is what a single-user caller wants.
+                An integer refuses the save unless that is genuinely the newest version, which is
+                how a second author is stopped from silently reverting the first (ADR-0016).
+                ``0`` means "this project must not exist yet".
 
         Returns:
             Metadata about the newly stored version.
+
+        Raises:
+            VersionConflictError: If ``expected_version_number`` was given and does not match the
+                newest version. Never raised when it is ``None``.
         """
         ...
 
@@ -196,9 +207,15 @@ class InMemoryProjectRepository:
         # name -> versions, ascending by version_number, so index i holds version_number i + 1.
         self._store: dict[str, list[tuple[ProjectVersionInfo, dict[str, object]]]] = {}
 
-    async def save(self, project: Project) -> ProjectVersionInfo:
+    async def save(
+        self, project: Project, *, expected_version_number: int | None = None
+    ) -> ProjectVersionInfo:
         """Append the project as a new version and return that version's metadata."""
         versions = self._store.setdefault(project.name, [])
+        if expected_version_number is not None and expected_version_number != len(versions):
+            raise VersionConflictError(
+                project.name, expected=expected_version_number, actual=len(versions)
+            )
         info = ProjectVersionInfo(
             name=project.name,
             version=project.version,

@@ -73,14 +73,19 @@ Routes live under `/v1`. There is no `Accept`-header versioning and no per-endpo
 
 ## Current limits
 
-### Concurrent saves cannot conflict, so an edit can be lost
+### A save without `If-Match` can still lose an edit
 
-Two clients that both load version 3 and both save produce versions 4 and 5. Neither *version* is
-lost - append-only guarantees that - but version 5 does not contain version 4's change, and neither
-client is told.
+Optimistic concurrency is **opt-in** (ADR-0016). Send `If-Match: "<version_number>"` and a save
+that would append work derived from a superseded version is refused with a `409`. Omit it and the
+save appends unconditionally - two clients that both loaded version 3 produce versions 4 and 5,
+and version 5 does not contain version 4's change.
 
-Optimistic concurrency (compare-and-swap on `version_number`, `409` on mismatch) is the first thing
-to add now that there is a client to report a conflict to. It was scoped out of this increment.
+That default is deliberate: a mandatory header would break every existing caller and would make the
+single-user CLI save ceremonial. The cost is that a client which forgets the header gets the old
+behaviour silently. The ETag is on every load response precisely so forgetting takes effort.
+
+Only saves are guarded. `DELETE /v1/projects/{name}` still removes a project and its whole history
+unconditionally.
 
 ### No pagination
 

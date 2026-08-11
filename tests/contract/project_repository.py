@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from dps.core.errors import ProjectNotFoundError
+from dps.core.errors import ProjectNotFoundError, VersionConflictError
 from dps.core.model import Component, Connection, ConnectionRole, Project, StackCategory
 
 if TYPE_CHECKING:
@@ -78,6 +78,104 @@ class ProjectRepositoryContract:
         info = await repository.save(a_project())
         assert info.created_at.tzinfo is not None
         assert info.created_at.utcoffset() == datetime.now(UTC).utcoffset()
+
+    # ----------------------------------------------- optimistic concurrency --
+
+    @pytest.mark.asyncio
+    async def test_saving_without_an_expectation_never_conflicts(
+        self, repository: ProjectRepository
+    ) -> None:
+        # The default is unchanged from M6: append whatever is there. A single-user caller must
+        # not have to learn about concurrency to save a file.
+        await repository.save(a_project())
+        await repository.save(a_project())
+        assert (await repository.save(a_project())).version_number == 3
+
+    @pytest.mark.asyncio
+    async def test_a_matching_expectation_appends(self, repository: ProjectRepository) -> None:
+        await repository.save(a_project())
+        info = await repository.save(a_project(), expected_version_number=1)
+        assert info.version_number == 2
+
+    @pytest.mark.asyncio
+    async def test_a_stale_expectation_is_refused(self, repository: ProjectRepository) -> None:
+        # Two authors both loaded version 1. The first saved, making 2. The second must not be
+        # allowed to append work derived from 1 and silently revert them.
+        await repository.save(a_project())
+        await repository.save(a_project())
+
+        with pytest.raises(VersionConflictError) as caught:
+            await repository.save(a_project(), expected_version_number=1)
+
+        assert caught.value.expected == 1
+        assert caught.value.actual == 2
+
+    @pytest.mark.asyncio
+    async def test_a_refused_save_stores_nothing(self, repository: ProjectRepository) -> None:
+        # The conflict must be a no-op, not a partial write.
+        await repository.save(a_project())
+        with pytest.raises(VersionConflictError):
+            await repository.save(a_project(), expected_version_number=99)
+        assert len(await repository.list_versions("analytics")) == 1
+
+    @pytest.mark.asyncio
+    async def test_expecting_zero_creates(self, repository: ProjectRepository) -> None:
+        info = await repository.save(a_project(), expected_version_number=0)
+        assert info.version_number == 1
+
+    @pytest.mark.asyncio
+    async def test_expecting_zero_refuses_an_existing_project(
+        self, repository: ProjectRepository
+    ) -> None:
+        await repository.save(a_project())
+
+        with pytest.raises(VersionConflictError) as caught:
+            await repository.save(a_project(), expected_version_number=0)
+
+        assert caught.value.expected == 0
+        assert caught.value.actual == 1
+
+    @pytest.mark.asyncio
+    async def test_expecting_a_version_of_a_missing_project_conflicts(
+        self, repository: ProjectRepository
+    ) -> None:
+        # Deleted while you were editing. Reported as a conflict against version 0 rather than
+        # "not found", because what failed is the caller's expectation.
+        with pytest.raises(VersionConflictError) as caught:
+            await repository.save(a_project(), expected_version_number=3)
+
+        assert caught.value.actual == 0
+
+    @pytest.mark.asyncio
+    async def test_the_conflict_says_what_to_do_about_it(
+        self, repository: ProjectRepository
+    ) -> None:
+        # This is the one error a non-technical user meets in normal use, so it has to explain
+        # itself rather than report two numbers.
+        await repository.save(a_project())
+        await repository.save(a_project())
+
+        with pytest.raises(VersionConflictError) as caught:
+            await repository.save(a_project(), expected_version_number=1)
+
+        message = str(caught.value)
+        assert "version 2" in message
+        assert "Someone else saved" in message
+        assert "Load version 2" in message
+
+    @pytest.mark.asyncio
+    async def test_retrying_against_the_reported_version_succeeds(
+        self, repository: ProjectRepository
+    ) -> None:
+        # The recovery path the message describes has to actually work.
+        await repository.save(a_project())
+        await repository.save(a_project())
+
+        with pytest.raises(VersionConflictError) as caught:
+            await repository.save(a_project(), expected_version_number=1)
+
+        info = await repository.save(a_project(), expected_version_number=caught.value.actual)
+        assert info.version_number == 3
 
     # ---------------------------------------------------------------- load --
 

@@ -134,3 +134,117 @@ describe("persistenceStore.load", () => {
     expect(usePersistenceStore.getState().error).not.toBeNull();
   });
 });
+
+describe("persistenceStore optimistic concurrency", () => {
+  it("sends no If-Match for a draft that has never been saved", async () => {
+    // A first save is not a conflict.
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+      Promise.resolve(jsonResponse(SAVED, 201)),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    await usePersistenceStore.getState().save(DRAFT);
+
+    const init = fetchMock.mock.calls[0][1];
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    expect(headers["If-Match"]).toBeUndefined();
+  });
+
+  it("rebases on the version a save produced, and sends it next time", async () => {
+    mockOnce(SAVED, 201);
+    await usePersistenceStore.getState().save(DRAFT);
+    expect(usePersistenceStore.getState().baseVersion).toBe(3);
+
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+      Promise.resolve(jsonResponse({ ...SAVED, version_number: 4 }, 201)),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    await usePersistenceStore.getState().save(DRAFT);
+
+    const headers = (fetchMock.mock.calls[0][1]?.headers ?? {}) as Record<string, string>;
+    expect(headers["If-Match"]).toBe('"3"');
+    expect(usePersistenceStore.getState().baseVersion).toBe(4);
+  });
+
+  it("rebases on a loaded version, using the ETag the server sent", async () => {
+    globalThis.fetch = vi.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ project: DRAFT }), {
+          status: 200,
+          headers: { "content-type": "application/json", ETag: '"7"' },
+        }),
+      ),
+    ) as typeof fetch;
+
+    await usePersistenceStore.getState().load("analytics", 7, () => {});
+
+    expect(usePersistenceStore.getState().baseVersion).toBe(7);
+  });
+
+  it("a 409 becomes a conflict with the version to load, not a generic error", async () => {
+    mockOnce(SAVED, 201);
+    await usePersistenceStore.getState().save(DRAFT);
+
+    mockOnce(
+      {
+        error: "version_conflict",
+        message: "Project 'analytics' is at version 9, not the version 3 this save expected. ...",
+        detail: { name: "analytics", expected: 3, actual: 9 },
+      },
+      409,
+    );
+    await usePersistenceStore.getState().save(DRAFT);
+
+    const state = usePersistenceStore.getState();
+    expect(state.error).toBeNull();
+    expect(state.conflict).toEqual({
+      name: "analytics",
+      expected: 3,
+      actual: 9,
+      message: expect.stringContaining("version 9") as unknown as string,
+    });
+    // The base is NOT advanced by a refused save.
+    expect(state.baseVersion).toBe(3);
+  });
+
+  it("resolving a conflict loads the newer version and clears it", async () => {
+    mockOnce(SAVED, 201);
+    await usePersistenceStore.getState().save(DRAFT);
+    mockOnce(
+      {
+        error: "version_conflict",
+        message: "conflict",
+        detail: { name: "analytics", expected: 3, actual: 9 },
+      },
+      409,
+    );
+    await usePersistenceStore.getState().save(DRAFT);
+
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+      Promise.resolve(
+        new Response(JSON.stringify({ project: DRAFT }), {
+          status: 200,
+          headers: { "content-type": "application/json", ETag: '"9"' },
+        }),
+      ),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const loaded: ProjectDocument[] = [];
+    await usePersistenceStore.getState().resolveConflict((doc) => loaded.push(doc));
+
+    expect(fetchMock.mock.calls[0][0]).toBe("/v1/projects/analytics/versions/9");
+    expect(loaded).toHaveLength(1);
+    expect(usePersistenceStore.getState().conflict).toBeNull();
+    expect(usePersistenceStore.getState().baseVersion).toBe(9);
+  });
+
+  it("resolving with no conflict does nothing", async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(jsonResponse({ project: DRAFT })));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    await usePersistenceStore.getState().resolveConflict(() => {});
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

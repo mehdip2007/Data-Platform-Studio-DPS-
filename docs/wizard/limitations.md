@@ -32,16 +32,20 @@ it is in [the API's future work](../api/future-work.md).
 directory. The Wizard shows them and offers a download. To write a tree onto disk, use the CLI:
 `dps generate project.yaml -o out/`.
 
-## Saving is append-only, and two clients can still clobber each other's edits
+## A conflict has to be resolved by hand
 
 Every save appends a version (ADR-0012). The Wizard shows both numbers — the author's `version`
 string and the repository's `version_number` — because they are not the same thing and the first is
 not unique.
 
-What it cannot do is tell you someone else saved while you were editing. The API has no
-compare-and-swap yet, so two people editing one project both succeed and the later save does not
-contain the earlier one's change. Optimistic concurrency is the oldest outstanding item on the API
-side.
+The Wizard now tracks the version its draft came from and sends it as `If-Match`, so a save that
+would silently revert someone else's is refused rather than accepted (ADR-0016). What it does with
+the refusal is limited: it tells you which version to load and offers to load it. **Loading
+replaces what is on screen**, so a user with unsaved edits has to copy them out first — the Wizard
+says so in the conflict message rather than leaving it to be discovered.
+
+There is no merge, no diff, and no three-way resolution. Those need typed project diffing, which
+does not exist yet.
 
 ## A draft still lives only in the browser
 
