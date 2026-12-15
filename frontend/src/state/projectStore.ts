@@ -7,8 +7,9 @@
  * manual spread. The store holds the draft in the canonical document shape;
  * `toDocument()` produces the exact wire format the API expects.
  *
- * Editing the form never touches the network. Validation is an explicit action
- * (the Validate button on the Review step), not a keystroke-time request.
+ * Editing the form never touches the network itself. `useAutoValidate` watches
+ * this store and validates the draft after a pause in editing; this store does
+ * not know that happens.
  */
 
 import { create } from "zustand";
@@ -33,6 +34,14 @@ interface ProjectState {
   addComponent: () => void;
   updateComponent: (index: number, fields: Partial<Component>) => void;
   removeComponent: (index: number) => void;
+  /**
+   * Set one key of a component's settings, or remove it with `undefined` - so
+   * the plugin's default applies, rather than the default being written into
+   * the document as if the author had chosen it (ADR-0017).
+   */
+  setComponentSetting: (index: number, key: string, value: unknown) => void;
+  /** Replace a component's settings wholesale; `undefined` removes them. */
+  setComponentSettings: (index: number, settings: Record<string, unknown> | undefined) => void;
 
   // --- Connections ---
   addConnection: (connection: Connection) => void;
@@ -84,6 +93,28 @@ export const useProjectStore = create<ProjectState>()(
     removeComponent: (index) =>
       set((state) => {
         state.project.components.splice(index, 1);
+      }),
+
+    setComponentSetting: (index, key, value) =>
+      set((state) => {
+        const component = state.project.components[index];
+        if (!component) return;
+        const settings = { ...(component.settings ?? {}) };
+        if (value === undefined) delete settings[key];
+        else settings[key] = value;
+        if (Object.keys(settings).length === 0) delete component.settings;
+        else component.settings = settings;
+      }),
+
+    setComponentSettings: (index, settings) =>
+      set((state) => {
+        const component = state.project.components[index];
+        if (!component) return;
+        if (settings === undefined || Object.keys(settings).length === 0) {
+          delete component.settings;
+        } else {
+          component.settings = settings;
+        }
       }),
 
     addConnection: (connection) =>

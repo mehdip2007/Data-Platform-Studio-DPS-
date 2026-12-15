@@ -172,6 +172,33 @@ describe("api (persistence endpoints, typed but unused in increment 1)", () => {
   });
 });
 
+describe("technology endpoints", () => {
+  it("listTechnologies GETs the catalog", async () => {
+    const fetchMock = vi.fn((_url: string) =>
+      Promise.resolve(jsonResponse(200, { technologies: [] })),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    expect(await api.listTechnologies()).toEqual({ technologies: [] });
+    expect(fetchMock.mock.calls[0][0]).toBe("/v1/technologies");
+  });
+
+  it("getTechnology encodes the name", async () => {
+    const fetchMock = vi.fn((_url: string) =>
+      Promise.resolve(
+        jsonResponse(200, { technology: "a b", category: "storage", profile: null, settings_schema: null }),
+      ),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    await api.getTechnology("a b");
+    expect(fetchMock.mock.calls[0][0]).toBe("/v1/technologies/a%20b");
+  });
+
+  it("getTechnology throws unknown_technology on 404", async () => {
+    mockFetch(jsonResponse(404, { error: "unknown_technology", message: "no", detail: {} }));
+    await expect(api.getTechnology("kafka")).rejects.toMatchObject({ code: "unknown_technology" });
+  });
+});
+
 describe("ApiError", () => {
   it("carries status, code, message, and detail", () => {
     const err = new ApiError(503, {

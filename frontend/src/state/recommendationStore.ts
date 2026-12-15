@@ -38,6 +38,8 @@ interface RecommendationState {
   error: RecommendationError | null;
   /** Set when an accepted suggestion had gone stale, so the UI can say why. */
   staleId: string | null;
+  /** The draft the current list was fetched for, by identity; null when empty. */
+  subject: ProjectDocument | null;
 
   fetch: (project: ProjectDocument) => Promise<void>;
   accept: (
@@ -48,6 +50,13 @@ interface RecommendationState {
   clear: () => void;
 }
 
+/**
+ * Sequence number of the newest `fetch`. `clear` bumps it too, so a fetch that
+ * was in flight when the draft changed cannot repopulate the list with ids for
+ * the old draft - they would 404 (ADR-0015).
+ */
+let latest = 0;
+
 export const useRecommendationStore = create<RecommendationState>()(
   immer((set) => ({
     suggestions: [],
@@ -57,15 +66,19 @@ export const useRecommendationStore = create<RecommendationState>()(
     applying: null,
     error: null,
     staleId: null,
+    subject: null,
 
     fetch: async (project) => {
+      const ticket = ++latest;
       set((state) => {
+        state.subject = project;
         state.loading = true;
         state.error = null;
         state.staleId = null;
       });
       try {
         const result: RecommendResponse = await api.recommend(project);
+        if (ticket !== latest) return;
         set((state) => {
           state.suggestions = result.suggestions;
           state.rejected = result.rejected;
@@ -73,6 +86,7 @@ export const useRecommendationStore = create<RecommendationState>()(
           state.loading = false;
         });
       } catch (err) {
+        if (ticket !== latest) return;
         set((state) => {
           state.loading = false;
           state.error = err as RecommendationError;
@@ -118,14 +132,18 @@ export const useRecommendationStore = create<RecommendationState>()(
       }
     },
 
-    clear: () =>
+    clear: () => {
+      latest++;
       set((state) => {
         state.suggestions = [];
         state.rejected = [];
         state.summary = "";
+        state.loading = false;
         state.error = null;
         state.staleId = null;
-      }),
+        state.subject = null;
+      });
+    },
   })),
 );
 

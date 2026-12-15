@@ -2,8 +2,7 @@
  * Typed API client for the DPS HTTP API.
  *
  * Every endpoint is typed against the GENERATED OpenAPI types in `openapi.d.ts`.
- * Only `/v1/validate` is exercised in increment 1; the rest are typed and ready
- * for the increments that follow (recommend, generate, persistence).
+ * Every endpoint the API offers has a method here; the Wizard uses all of them.
  *
  * The client talks same-origin (`/v1`), which the Vite dev proxy routes to
  * `dps serve` on `127.0.0.1:8000`. No CORS, no baseURL — see ADR-0014.
@@ -23,6 +22,9 @@ type ProjectSummary = components["schemas"]["ProjectSummary"];
 type ProjectsResponse = components["schemas"]["ProjectsResponse"];
 type VersionEntry = components["schemas"]["VersionEntry"];
 type VersionsResponse = components["schemas"]["VersionsResponse"];
+type TechnologySummary = components["schemas"]["TechnologySummary"];
+type TechnologyDetail = components["schemas"]["TechnologyDetail"];
+type TechnologiesResponse = components["schemas"]["TechnologiesResponse"];
 
 export type {
   ValidateResponse,
@@ -35,6 +37,9 @@ export type {
   ProjectsResponse,
   VersionEntry,
   VersionsResponse,
+  TechnologySummary,
+  TechnologyDetail,
+  TechnologiesResponse,
 };
 
 // --- Severity as a proper union (the API sends it as a string) ----------------
@@ -208,7 +213,7 @@ function coerceIssues(response: ValidateResponse): ValidateResult {
   };
 }
 
-// --- The seven endpoints ------------------------------------------------------
+// --- The endpoints --------------------------------------------------------------
 
 export const api = {
   /** POST /v1/validate — validate a draft project. Stores nothing. */
@@ -284,6 +289,22 @@ export const api = {
     return getWithETag<{ project: unknown }>(
       `/v1/projects/${encodeURIComponent(name)}/versions/${versionNumber}`,
     );
+  },
+
+  /** GET /v1/technologies — what is installed on this server (ADR-0017). */
+  async listTechnologies(): Promise<TechnologiesResponse> {
+    return getJSON<TechnologiesResponse>("/v1/technologies");
+  },
+
+  /**
+   * GET /v1/technologies/{technology} — one technology and its settings schema.
+   *
+   * The schema is for rendering a form. Nothing in the Wizard validates against
+   * it; `/v1/validate` does (ADR-0017). Throws `ApiError` `unknown_technology`
+   * (404) when nothing installed provides it.
+   */
+  async getTechnology(technology: string): Promise<TechnologyDetail> {
+    return getJSON<TechnologyDetail>(`/v1/technologies/${encodeURIComponent(technology)}`);
   },
 
   /** DELETE /v1/projects/{name} — delete a project and all its versions. */

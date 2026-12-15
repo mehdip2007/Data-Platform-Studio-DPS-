@@ -33,10 +33,15 @@ interface GenerationState {
   loading: boolean;
   refusal: Refusal | null;
   error: GenerationError | null;
+  /** The draft the current artifacts were rendered from, by identity; null when empty. */
+  subject: ProjectDocument | null;
 
   generate: (project: ProjectDocument) => Promise<void>;
   clear: () => void;
 }
+
+/** Sequence number of the newest run; `clear` bumps it so an old draft's artifacts never land. */
+let latest = 0;
 
 export const useGenerationStore = create<GenerationState>()(
   immer((set) => ({
@@ -45,21 +50,26 @@ export const useGenerationStore = create<GenerationState>()(
     loading: false,
     refusal: null,
     error: null,
+    subject: null,
 
     generate: async (project) => {
+      const ticket = ++latest;
       set((state) => {
+        state.subject = project;
         state.loading = true;
         state.error = null;
         state.refusal = null;
       });
       try {
         const result = await api.generate(project);
+        if (ticket !== latest) return;
         set((state) => {
           state.artifacts = result.artifacts;
           state.problems = result.problems;
           state.loading = false;
         });
       } catch (err) {
+        if (ticket !== latest) return;
         set((state) => {
           state.loading = false;
           state.artifacts = {};
@@ -73,13 +83,17 @@ export const useGenerationStore = create<GenerationState>()(
       }
     },
 
-    clear: () =>
+    clear: () => {
+      latest++;
       set((state) => {
         state.artifacts = {};
         state.problems = [];
+        state.loading = false;
         state.refusal = null;
         state.error = null;
-      }),
+        state.subject = null;
+      });
+    },
   })),
 );
 
