@@ -212,6 +212,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/technologies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the technologies installed on this server
+         * @description Every installed technology, with its category and profile.
+         *
+         *     An empty list when no plugins are installed - "nothing is installed" is an answer, not an
+         *     error. Fixed at server start: a plugin installed while the server runs is not listed until it
+         *     restarts.
+         */
+        get: operations["list_technologies_v1_technologies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/technologies/{technology}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One installed technology, with its settings schema
+         * @description One technology and the JSON Schema for its settings.
+         *
+         *     Raises:
+         *         ApiError: 404 ``unknown_technology`` when nothing installed provides it.
+         *             ``detail.available`` lists what does, so a client can offer a choice instead of an
+         *             error - the same recovery shape as ``unknown_suggestion``.
+         */
+        get: operations["get_technology_v1_technologies__technology__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/validate": {
         parameters: {
             query?: never;
@@ -420,6 +469,62 @@ export interface components {
             rule: string;
             /** Summary */
             summary: string;
+        };
+        /**
+         * TechnologiesResponse
+         * @description Every technology installed on this server, sorted by name.
+         */
+        TechnologiesResponse: {
+            /** Technologies */
+            technologies: components["schemas"]["TechnologySummary"][];
+        };
+        /**
+         * TechnologyDetail
+         * @description One technology with its settings schema.
+         *
+         *     The schema is for rendering a form. It is not a client-side validator: ``/v1/validate``'s
+         *     ``settings.schema`` rule is the only authority on whether settings are acceptable (ADR-0017).
+         */
+        TechnologyDetail: {
+            /** Category */
+            category: string;
+            /** Profile */
+            profile: string | null;
+            /**
+             * Settings Schema
+             * @description The plugin's JSON Schema for this technology's settings, as shipped, or null.
+             */
+            settings_schema: {
+                [key: string]: unknown;
+            } | null;
+            /** Technology */
+            technology: string;
+        };
+        /**
+         * TechnologySummary
+         * @description One installed technology, as the catalog port sees it - never as its manifest (ADR-0017).
+         */
+        TechnologySummary: {
+            /**
+             * Category
+             * @description The stack layer, a StackCategory value.
+             */
+            category: string;
+            /**
+             * Has Settings Schema
+             * @description Whether GET /v1/technologies/{technology} will return a settings schema.
+             */
+            has_settings_schema: boolean;
+            /**
+             * Profile
+             * @description An advisory deployment hint, or null for none.
+             */
+            profile: string | null;
+            /**
+             * Technology
+             * @description The value a component carries in `technology`.
+             */
+            technology: string;
         };
         /**
          * ValidateResponse
@@ -746,6 +851,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectDocument"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_technologies_v1_technologies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechnologiesResponse"];
+                };
+            };
+        };
+    };
+    get_technology_v1_technologies__technology__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                technology: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechnologyDetail"];
                 };
             };
             /** @description Validation Error */

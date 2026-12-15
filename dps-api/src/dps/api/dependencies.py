@@ -26,7 +26,7 @@ from dps.core.errors import DpsError
 # Runtime imports, not TYPE_CHECKING ones: FastAPI resolves an endpoint's annotations when the
 # route is registered, so every name inside an Annotated[...] alias below has to exist then.
 from dps.core.model import Project
-from dps.core.ports import ProjectRepository
+from dps.core.ports import ProjectRepository, SettingsSchemaResolver, TechnologyCatalog
 from dps.core.serialization import project_from_document
 from dps.generation import Generator
 from dps.recommendation import Recommender
@@ -35,11 +35,13 @@ from dps.validation import Validator
 __all__ = [
     "ApplyBody",
     "ApplyCommand",
+    "CatalogDep",
     "ExpectedVersion",
     "GeneratorDep",
     "ProjectBody",
     "RecommenderDep",
     "RepositoryDep",
+    "SettingsSchemasDep",
     "ValidatorDep",
 ]
 
@@ -179,6 +181,18 @@ def get_generator(request: Request) -> Generator:
     return generator
 
 
+def get_catalog(request: Request) -> TechnologyCatalog:
+    """The technology catalog port - the registry, seen only through the core's protocol."""
+    catalog: TechnologyCatalog = request.app.state.catalog
+    return catalog
+
+
+def get_settings_schemas(request: Request) -> SettingsSchemaResolver:
+    """The settings-schema port - the registry, seen only through the core's protocol."""
+    resolver: SettingsSchemaResolver = request.app.state.settings_schemas
+    return resolver
+
+
 ProjectBody = Annotated[Project, Depends(project_from_body)]
 ApplyBody = Annotated[ApplyCommand, Depends(apply_from_body)]
 ExpectedVersion = Annotated[int | None, Depends(expected_version)]
@@ -186,3 +200,5 @@ RepositoryDep = Annotated[ProjectRepository, Depends(get_repository)]
 ValidatorDep = Annotated[Validator, Depends(get_validator)]
 RecommenderDep = Annotated[Recommender, Depends(get_recommender)]
 GeneratorDep = Annotated[Generator, Depends(get_generator)]
+CatalogDep = Annotated[TechnologyCatalog, Depends(get_catalog)]
+SettingsSchemasDep = Annotated[SettingsSchemaResolver, Depends(get_settings_schemas)]

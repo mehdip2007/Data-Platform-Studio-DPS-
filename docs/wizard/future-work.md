@@ -3,53 +3,30 @@
 What is deferred, in rough order of when it comes back. Each item names the milestone or increment
 that will pick it up, and the reason it was not done now.
 
-## M7 increment 2 — the rest of the loop
+## Done in increment 3
 
-The first increment is the teaching loop: design → validate → read the remedy. The second
-increment closes it:
+Schema-driven component settings (ADR-0017), production serving (ADR-0018), and validate on edit
+moved out of this file and into [limitations.md](limitations.md), which describes their edges.
 
-- **Recommendations.** `/v1/recommend` is built and typed. The UI offers each suggestion (with its
-  summary and affected components) and a one-click **Accept** that applies the `Project.with_*`
-  derivation client-side, then re-validates to show the result. A suggestion the server rejected
-  (it would introduce a new error) is shown as rejected with the reason — never hidden.
-- **Generation.** `/v1/generate` is built and typed. The UI shows the rendered artifacts (the
-  Docker Compose file, at minimum) with a download or copy button. The validation gate still
-  applies: the Generate button is disabled until the draft is error-free.
-- **Persistence.** `/v1/projects/...` is built and typed. Save, load, list, version history, and
-  delete. The "two version numbers" distinction (the author's string vs. the repository's
-  monotonic counter — see [the backend overview](../backend/overview.md)) must be rendered
-  honestly: a version list shows both, and rollback names the exact `version_number` it loads and
-  re-saves.
+## Settings forms beyond flat schemas
 
-## Schema-driven component settings
+Nested objects as fieldsets, `$ref` resolution, `oneOf` as a choice. Each needs a plugin that
+actually ships such a schema before it is worth the code.
 
-Today the Components step captures structural fields and offers a free-form fallback for
-plugin-specific `settings`. The goal is a settings form generated from the plugin's JSON Schema —
-the right input for the right type, with the right validation — so a beginner never has to hand-write
-JSON.
+## Batch apply, and autosave
 
-This depends on the Wizard being able to ask "what plugins are installed and what are their
-settings schemas?" That endpoint does not exist yet; it is likely the first new API surface
-increment 2 needs. The plugin SDK already has the schemas (M2's `SettingsSchemaResolver`); they
-just need an HTTP exposure.
+Both still deferred for the reasons in [the API's future work](../api/future-work.md) and
+[limitations](limitations.md): batch apply needs a partial-success response type, and autosave needs
+a retention decision before it can fill an append-only history.
 
-## Production build serving
+## Packaged Wizard
 
-`vite build` produces static files; how they are served is open. Options:
-
-- **`dps serve --frontend`** — FastAPI serves the built bundle as static files, single process,
-  single port. The simplest story for a local tool.
-- **Separate static server** — a CDN or static host for a future public deployment (which would
-  reopen [ADR-0014](../architecture/ADR/ADR-0014-frontend-stack.md)'s SPA-vs-SSR question).
-
-The first option fits DPS's local-first stance; the second is only relevant if DPS ever has a
-hosted offering, which it does not ([PRODUCT.md](../../PRODUCT.md)).
+Bundling the build into a published distribution so `dps serve` serves it with no flag - at the
+first PyPI release (ADR-0018).
 
 ## Client-side pre-validation
 
-Today validation is on demand: the user presses Validate on the Review step, and that is the only
-request. Increment 2 is expected to validate as the draft changes, and at that point every edit
-round-trips to the API. For a local server on loopback that is fast, but catching the most common
+Validation now runs on edit (debounced), so every pause in typing round-trips to the API. For a local server on loopback that is fast, but catching the most common
 errors client-side (duplicate component ids, a connection pointing at a nonexistent component, a
 missing required field) would give instant feedback without the round trip.
 

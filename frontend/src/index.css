@@ -265,6 +265,45 @@ body {
   color: #16a34a;
 }
 
+/* --- Live validation status, notices, settings --- */
+
+.wizard__status {
+  margin: 0.25rem 0 0 0;
+  font-size: 0.875rem;
+}
+
+.wizard__status--ok {
+  color: #15803d;
+}
+
+.wizard__status--issues {
+  color: var(--field-error);
+}
+
+.step__notice {
+  font-size: 0.875rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid #ca8a04;
+}
+
+.settings {
+  border: 1px dashed #ccc;
+  border-radius: 4px;
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+}
+
+.settings__help,
+.field__help {
+  font-size: 0.8125rem;
+  color: #555;
+  margin: 0.25rem 0 0.5rem 0;
+}
+
+.field__json {
+  font-family: monospace;
+}
+
 /* --- Buttons --- */
 
 button {
@@ -311,6 +350,19 @@ button:disabled {
 
   .component-card {
     border-color: #444;
+  }
+
+  .settings {
+    border-color: #444;
+  }
+
+  .settings__help,
+  .field__help {
+    color: #bbb;
+  }
+
+  .wizard__status--ok {
+    color: #4ade80;
   }
 
   .yaml-preview {

@@ -58,8 +58,8 @@ export interface Resources {
  * A component — one technology in the architecture.
  *
  * `settings` is opaque to core (ADR-0003) and plugin-defined. The Wizard
- * captures it as a free-form object in increment 1; schema-driven settings
- * forms are increment 2.
+ * renders a form for it from the plugin's settings schema (ADR-0017); the
+ * server, not the form, decides whether the values are acceptable.
  */
 export interface Component {
   id: string;

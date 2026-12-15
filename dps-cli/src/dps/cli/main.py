@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import sys
 from datetime import UTC
 from pathlib import Path
@@ -54,6 +55,9 @@ __all__ = ["main"]
 
 #: What ``dps validate`` reads when given no path. The name the codec writes by default.
 DEFAULT_PROJECT_FILE = "dps.project.yaml"
+
+#: Where `dps serve` looks for a built Wizard when --frontend is not given (ADR-0018).
+FRONTEND_DIR_ENV = "DPS_FRONTEND_DIR"
 
 
 def main(
@@ -223,7 +227,16 @@ def _add_serve_parser(
     serve.add_argument(
         "--reload",
         action="store_true",
-        help="Restart on source changes. Development only.",
+        help="Restart on source changes. Development only; cannot be combined with --frontend.",
+    )
+    serve.add_argument(
+        "--frontend",
+        metavar="DIR",
+        default=None,
+        help=(
+            "Also serve a built Wizard (the output of `make frontend-build`, i.e. frontend/dist) "
+            "from the same origin. Overrides $DPS_FRONTEND_DIR."
+        ),
     )
 
 
@@ -798,6 +811,16 @@ def _run_serve(
     which means the injected registry and repository do not apply and discovery runs again in the
     child. That is stated rather than silently ignored.
     """
+    frontend = args.frontend or os.environ.get(FRONTEND_DIR_ENV) or None
+    if frontend is not None and args.reload:
+        print(
+            "dps: --reload cannot be combined with --frontend. --reload is for development, and in "
+            "development the Wizard is served by `pnpm dev` with hot reload; a built bundle would "
+            f"be stale. Drop one of them (unset ${FRONTEND_DIR_ENV} if it came from there).",
+            file=sys.stderr,
+        )
+        return 2
+
     if repository is None:
         resolved = _repository_for(args)
         if resolved is None:
@@ -807,6 +830,7 @@ def _run_serve(
     import uvicorn  # noqa: PLC0415
 
     from dps.api import create_app  # noqa: PLC0415
+    from dps.api.frontend import FrontendNotBuiltError  # noqa: PLC0415
 
     if args.reload:
         print(
@@ -817,8 +841,18 @@ def _run_serve(
         uvicorn.run("dps.api:create_app", factory=True, host=args.host, port=args.port, reload=True)
         return 0
 
-    app = create_app(repository=repository, registry=registry)
+    try:
+        app = create_app(
+            repository=repository,
+            registry=registry,
+            frontend_dir=None if frontend is None else Path(frontend),
+        )
+    except FrontendNotBuiltError as exc:
+        print(f"dps: {exc}", file=sys.stderr)
+        return 1
     print(f"dps: serving on http://{args.host}:{args.port}")
+    if frontend is not None:
+        print(f"dps: the Wizard is at http://{args.host}:{args.port}/")
     print(f"dps: interactive docs at http://{args.host}:{args.port}/docs")
     if args.host not in {"127.0.0.1", "localhost", "::1"}:
         print(

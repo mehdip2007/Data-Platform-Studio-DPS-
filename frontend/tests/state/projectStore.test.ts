@@ -186,3 +186,41 @@ describe("projectStore — toDocument produces the canonical shape", () => {
     });
   });
 });
+
+describe("projectStore settings", () => {
+  beforeEach(() => {
+    useProjectStore.getState().reset();
+    useProjectStore.getState().addComponent();
+  });
+
+  const settings = () => useProjectStore.getState().project.components[0].settings;
+
+  it("sets and removes one key, dropping an emptied settings object", () => {
+    useProjectStore.getState().setComponentSetting(0, "threads", 8);
+    useProjectStore.getState().setComponentSetting(0, "target", "ci");
+    expect(settings()).toEqual({ threads: 8, target: "ci" });
+
+    useProjectStore.getState().setComponentSetting(0, "threads", undefined);
+    expect(settings()).toEqual({ target: "ci" });
+    useProjectStore.getState().setComponentSetting(0, "target", undefined);
+    expect(settings()).toBeUndefined();
+    expect("settings" in useProjectStore.getState().project.components[0]).toBe(false);
+  });
+
+  it("replaces settings wholesale, and an empty object removes them", () => {
+    useProjectStore.getState().setComponentSettings(0, { a: 1 });
+    expect(settings()).toEqual({ a: 1 });
+    useProjectStore.getState().setComponentSettings(0, {});
+    expect(settings()).toBeUndefined();
+    useProjectStore.getState().setComponentSettings(0, { a: 1 });
+    useProjectStore.getState().setComponentSettings(0, undefined);
+    expect(settings()).toBeUndefined();
+  });
+
+  it("ignores an index with no component", () => {
+    const before = useProjectStore.getState().project;
+    useProjectStore.getState().setComponentSetting(5, "a", 1);
+    useProjectStore.getState().setComponentSettings(5, { a: 1 });
+    expect(useProjectStore.getState().project).toBe(before);
+  });
+});

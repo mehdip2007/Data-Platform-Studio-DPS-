@@ -12,8 +12,8 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M7 - Wizard (increment 1 done, increment 2 in progress); M6 (Backend) is complete |
-| **Last completed** | M6 - persistence and the HTTP API |
+| **Current phase** | M8 - Canvas (planned: ADRs and `docs/canvas/` come first) |
+| **Last completed** | M7 - the Wizard (increment 3: validate on edit, schema-driven settings, `dps serve --frontend`) |
 | **Known technical debt** | None |
 
 ### Completed modules
@@ -83,8 +83,8 @@ updated at the end of every milestone and is the fastest way to recover context.
 
 ### Not yet built
 
-Any frontend (M7, M8), deployment (M9), the AI copilot itself (M10, behind the `Advisor` port M4
-already declares).
+The Canvas (M8), deployment (M9), the AI copilot itself (M10, behind the `Advisor` port M4 already
+declares), reverse engineering (M11), and authentication. The Wizard (M7) is complete.
 
 Do not tell a user that any of these exists, and do not build against a milestone that has not
 happened.
@@ -149,6 +149,24 @@ These are settled and recorded. Changing any of them requires a new ADR.
 15. **The accessibility target is WCAG 2.1 AA**, decided up front because it is expensive to
     retrofit. The Wizard exists for the user who needs scaffolding; `eslint-plugin-jsx-a11y` is in
     CI and a non-keyboard-navigable control does not pass.
+16. **The frontend never computes a model change and never validates.** Suggestions are applied by
+    the server (ADR-0015). Settings schemas reach the browser to *render* a form; the server's
+    `settings.schema` rule is the only settings validator
+    ([ADR-0017](docs/architecture/ADR/ADR-0017-technology-catalog-over-http.md)).
+17. **The API sees plugins only through the core ports.** `/v1/technologies` is built over
+    `TechnologyCatalog` and `SettingsSchemaResolver`; a manifest never crosses the wire (ADR-0017).
+18. **`dps serve --frontend DIR` serves the built Wizard from the API's own origin**, opt-in, with a
+    client-routing fallback that never shadows `/v1`. Still no CORS
+    ([ADR-0018](docs/architecture/ADR/ADR-0018-serving-the-built-wizard.md)).
+
+---
+
+## Standing rule: living documents before the next phase
+
+Before any code for a new phase, milestone or increment - unprompted - make a docs-only commit
+updating `ROADMAP.md`, this file, `AGENTS.md`, `CLAUDE.md`, an ADR for each architecture change (and
+the ADR index), `docs/<module>/`, `CHANGELOG.md`, `HANDOFF.md`, and the phase scratchpad. Update
+them again when the phase finishes. The checklist is in `AGENTS.md`.
 
 ---
 
@@ -167,6 +185,8 @@ make check     # exactly what CI runs: lint, typecheck, test, schema drift
 | `make test` | `pytest` with branch coverage |
 | `make schema` | regenerate the committed JSON Schema |
 | `make check-frontend` | frontend lint, typecheck, test, API-types drift |
+| `make frontend-api-types` | regenerate `openapi.d.ts` after `make schema` |
+| `make serve` | build the Wizard and serve it with the API on one origin |
 
 Plugins: `uv run dps plugins list` / `show NAME` / `lint`.
 Validate: `uv run dps validate [FILE]` (`--warnings-as-errors` for CI).
@@ -219,7 +239,21 @@ See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-docume
 
 ---
 
-## In progress: M7 increment 2 - the rest of the loop
+## Done: M7 increment 3 - finishing the Wizard
+
+Three items; with them M7 is done (scope in `ROADMAP.md`):
+
+1. **Validate on edit** - debounced, latest-request-wins; suggestions and artifacts are cleared on
+   edit rather than auto-refreshed. A UI decision, no ADR.
+2. **Schema-driven settings** - `GET /v1/technologies[/{technology}]` (ADR-0017) and a settings
+   form rendered from the plugin's schema. The form renders; the server validates.
+3. **Production serving** - `dps serve --frontend DIR` / `$DPS_FRONTEND_DIR`, `make serve`
+   (ADR-0018).
+
+Deferred past M7: batch apply, autosave, client-side pre-validation, diff-based conflict
+resolution. Next milestone: M8 Canvas, which starts with ADRs and `docs/canvas/`.
+
+## Done: M7 increment 2 - the rest of the loop
 
 Recommendations, generation and persistence in the Wizard, plus **one API endpoint** the increment
 turned out to need.

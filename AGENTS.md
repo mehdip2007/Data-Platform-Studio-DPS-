@@ -1,96 +1,122 @@
-# AGENTS.md — ZCode Agent Workspace Instructions
+# AGENTS.md — Agent Workspace Instructions
 
 ## Project identity
 
 **Data Platform Studio (DPS)** — an open-source platform composer for data infrastructure.
-Users design a data architecture in YAML; DPS generates production-ready artifacts
-(Docker Compose, Helm, Terraform, dbt profiles, Airflow DAGs, diagrams).
+Users design a data architecture (YAML, a guided Wizard, later a Canvas); DPS validates it, suggests
+fixes, and generates runnable artifacts (Docker Compose today).
 
-**Current version:** 0.2.0 — M1 (Canonical Project Model) complete. Only `core/` has code.
-All other top-level dirs (`backend/`, `frontend/`, `plugins/`, `templates/`, `deployments/`)
-are empty placeholders for future milestones. Do not build against them.
+**Current state:** M0–M7 complete (M7 increment 3 — validate on edit, schema-driven settings,
+`dps serve --frontend` — on branch `m7-increment-3`). **M8 (Canvas) is next** and starts with its
+ADRs and `docs/canvas/`. M8–M11 are planned, not started.
+`ROADMAP.md` is the authority on milestone status; `AGENT.md` on current state.
+
+## Standing rule: documents before the next phase
+
+**Before writing any code for a new phase, milestone or increment, update these first, in one
+docs-only commit:**
+
+1. `ROADMAP.md` — mark the finished phase done; add the new phase with its scope and what is
+   deferred.
+2. `AGENT.md` — "Current state", "In progress", and any new architectural fact.
+3. `AGENTS.md` (this file) and `CLAUDE.md` — current state, layout, new rules.
+4. An ADR in `docs/architecture/ADR/` for every architecture change (new API surface, new port, new
+   package, new format or boundary), added to the ADR index `README.md` in the same commit.
+5. `docs/<module>/` (the six documents), `CHANGELOG.md`, `HANDOFF.md`, and the phase scratchpad
+   `HANDOFF-<milestone>-<component>.md`.
+
+Then implement. At the end of the phase, update the same files again to describe what was actually
+built. Nobody should have to ask for this — it is part of the work, not a follow-up.
 
 ## Must-read files before editing
 
 | Priority | File | Why |
 |----------|------|-----|
 | 1 | `AGENT.md` | Project constitution — current state, settled rules, dev loop, Definition of Done |
-| 2 | `docs/architecture/ADR/` | Architecture Decision Records — each settled rule has an ADR |
-| 3 | `ROADMAP.md` | Milestone sequence (M0–M11) with status — check before adding features |
+| 2 | `HANDOFF.md` + any `HANDOFF-*.md` | Where the current phase stands, traps, next steps |
+| 3 | `docs/architecture/ADR/` | Architecture Decision Records — each settled rule has an ADR |
+| 4 | `ROADMAP.md` | Milestone sequence (M0–M11) with status — check before adding features |
 
 ## Commands
 
 ```bash
-uv sync                          # Install dependencies
-make check                       # Exactly what CI runs (lint + typecheck + test + schema drift)
-make format                      # Auto-fix formatting and lint
-make lint                        # Check only (no rewrite)
-make typecheck                   # mypy strict mode
-make test                        # pytest with branch coverage (90% floor)
-make schema                      # Regenerate committed JSON Schema
+uv sync                  # Install Python dependencies
+make check               # What Python CI runs (lint + typecheck + test + schema/OpenAPI drift)
+make check-frontend      # What frontend CI runs (eslint + tsc + vitest + API-types drift)
+make format              # Auto-fix formatting and lint
+make schema              # Regenerate committed JSON Schema AND openapi.json
+make frontend-api-types  # Regenerate frontend/src/api/openapi.d.ts after an API change
+make frontend-build      # Build the Wizard into frontend/dist
+make serve               # Build the Wizard and run `dps serve --frontend frontend/dist`
 uv run pytest tests/unit/core/test_project.py::TestClass::test_method  # Single test
 ```
 
+The frontend uses **pnpm 11** (`frontend/`), Node 22+.
+
+## Layout
+
+| Path | Distribution / role |
+|---|---|
+| `core/` | `dps-core` — the Canonical Project Model, codec, ports. Imports nothing outward |
+| `dps-plugin-sdk/` | Manifests, discovery, the `Registry` (implements four core ports) |
+| `dps-validation/` | Rule engine: *why* an architecture is invalid |
+| `dps-recommendation/` | Verified fix suggestions; the `Advisor` port for M10 |
+| `dps-generation/` | Docker Compose via plugin Jinja2 templates |
+| `dps-backend/` | Append-only versioned document store (SQLAlchemy, Alembic) |
+| `dps-api/` | FastAPI: stateless operations, persistence, technology catalog, optional Wizard serving |
+| `dps-cli/` | The `dps` command |
+| `frontend/` | The Wizard: Vite + React + TypeScript, Zustand + Immer |
+| `plugins/` | Reference plugins: `postgres`, `dbt` |
+| `docs/` | ADRs, per-module docs (`docs/<module>/`), generated references |
+
 ## Architecture
 
-Clean Architecture pipeline: `UI → API → Core → Project Model → Validation → Recommendation → Artifact Generator → Deployment`
+`UI → API → Core → Project Model → Validation → Recommendation → Artifact Generator → Deployment`
 
-Dependencies point **inward**. `core/` imports nothing from outer layers.
+Dependencies point **inward**. Settled rules (do not violate without a new ADR):
 
-### Settled rules (each backed by an ADR — do not violate without a new ADR)
-
-1. **`core/` imports nothing from `backend/`, `frontend/`, or `plugins/`.** Use `typing.Protocol` in `dps.core.ports` as seams. (ADR-0001)
-2. **Core never names a technology.** `Component.technology` is a plugin reference; `Component.settings` is opaque to core. (ADR-0003)
-3. **Model is immutable.** Use `with_*` derivation methods which re-run all invariants. No mutating methods or setters.
-4. **Secrets are references, never values.** `SecretRef` has no value field; it must not gain one.
-5. **Derived data is derived.** `Project.graph` is rebuilt on each access — never cache topology.
-6. **Everything round-trips.** YAML/JSON round-trip must be lossless. Enforced by hypothesis property tests. (ADR-0004)
-7. **PEP 420 namespace package.** No `dps/__init__.py` at root — adding one shadows future distributions. (ADR-0002)
-8. **`ruff format` only.** `black` is not used. (ADR-0005)
-
-## Source layout
-
-```
-core/src/dps/core/
-├── __init__.py            Re-exports all public types
-├── py.typed               PEP 561 marker
-├── errors.py              14 error classes — each explains *why*
-├── model/                 Domain types: base, primitives, enums, component,
-│                           connection, environment, project (aggregate root), graph, resources, secrets
-├── ports/                 Protocols outer layers implement (currently SettingsSchemaResolver)
-└── serialization/         YAML/JSON codec, JSON Schema generation, schema migrations
-```
-
-Import from `dps.core.model` and `dps.core.serialization` — the module split is for reviewability;
-the package boundaries are the public API.
+1. `core/` imports nothing from outer layers; it declares `Protocol` ports in `dps.core.ports`. (ADR-0001)
+2. Core never names a technology. (ADR-0003)
+3. The model is immutable; `with_*` derivations re-run invariants.
+4. Secrets are references, never values.
+5. Derived data is derived — never cache topology.
+6. Everything round-trips (YAML/JSON), enforced by property tests. (ADR-0004)
+7. PEP 420 namespace package — no `dps/__init__.py` at root. (ADR-0002)
+8. `ruff format` only; no `black`. (ADR-0005)
+9. The wire format is the canonical document; no API- or frontend-specific project type. (ADR-0013)
+10. The frontend never computes a model change or re-implements validation; the server does. (ADR-0015, ADR-0017)
+11. The API exposes technologies through the core ports, never a plugin manifest. (ADR-0017)
+12. The frontend is Vite + React + TS; no CORS on the API; WCAG 2.1 AA. (ADR-0014, ADR-0018)
 
 ## Coding conventions
 
-- **Python ≥ 3.12**, formatted with `ruff format` (line-length 100)
-- **Strict mypy** with pydantic plugin — all code must pass `make typecheck`
-- **Google-style docstrings** (enforced by ruff pydocstyle `D` rules)
-- **No relative imports** (enforced by `flake8-tidy-imports`)
-- **No commented-out code** (enforced by `eradicate` / `ERA` rule)
-- **Errors are first-class** — structured attributes, messages that say what and why
-- **Files stay small** — a new concept gets a new module; no god modules
-- **Tests:** unit (`tests/unit/core/`), property (`tests/property/`), integration (`tests/integration/`)
-- **Test markers:** `@pytest.mark.integration` for cross-module tests
-- **Coverage:** 90% branch floor on `dps.core`
+- Python ≥ 3.12, `ruff format` (line-length 100), strict mypy, Google-style docstrings, no
+  relative imports, no commented-out code.
+- Errors explain *what* and *why*; API errors use the one `{error, message, detail}` body.
+- Files stay small — a new concept gets a new module.
+- Python tests: `tests/unit/`, `tests/property/`, `tests/integration/`, `tests/contract/`; 90%
+  branch floor **per package**.
+- Frontend tests: `frontend/tests/`, Vitest + Testing Library. `pnpm test` green does not imply
+  `typecheck` green — run `make check-frontend`.
 
 ## Known gotchas
 
-- `docs/reference/project-model.schema.json` and `docs/examples/minimal-lakehouse.yaml` are **generated but committed**. Edit the model and run `make schema`, never hand-edit these files.
-- Several files under `docs/architecture/` are **one-line stubs** (table of contents for future decisions). The ADRs and `docs/project-model/` are the real docs.
-- `.gitignore` has entries for Git internals (`/HEAD`, `/refs/`, `/objects/`, etc.) that were once accidentally dumped into the working tree. If files with those names appear at root, they are that mistake recurring — do not un-ignore them.
+- `docs/reference/project-model.schema.json`, `docs/reference/openapi.json`,
+  `docs/examples/minimal-lakehouse.yaml` and `frontend/src/api/openapi.d.ts` are **generated but
+  committed**. Regenerate (`make schema`, `make frontend-api-types`); never hand-edit.
+- Zustand selectors that return a new array/object need `useShallow`, or React loops forever.
+- Several files under `docs/architecture/` are stubs; ADRs and `docs/<module>/` are the real docs.
+- `.gitignore` ignores Git internals at the root (`/HEAD`, `/refs/`, …) — do not un-ignore.
 - `AGENT copy.md` at root is a stray duplicate — ignore it.
 
 ## Development loop
 
-Plan → Design → Document → Implement → Lint → Type Check → Unit Test → Integration Test →
-Refactor → Update Docs → Update ADR → Update ROADMAP/CHANGELOG/AGENT.md → Deploy milestone → Review
-
-Never skip a stage. Build one module at a time.
+Plan → Design → **Document (ROADMAP, AGENT, AGENTS, CLAUDE, ADR, module docs)** → Implement → Lint →
+Type Check → Unit Test → Integration Test → Refactor → Update Docs → Update ADR →
+Update ROADMAP/CHANGELOG/AGENT/AGENTS/CLAUDE → Review
 
 ## Definition of Done
 
-`make check` passes AND all documentation obligations are met: requirements documented, ADR written if architecture changed, module docs under `docs/<module>/` (overview, architecture, api, sequence, limitations, future-work), CHANGELOG/ROADMAP/AGENT.md updated, no TODOs without an associated issue.
+`make check` **and** `make check-frontend` pass, AND all documentation obligations are met:
+ADR written if architecture changed, module docs under `docs/<module>/`, ROADMAP / CHANGELOG /
+AGENT.md / AGENTS.md / CLAUDE.md / HANDOFF.md updated, no TODOs without an associated issue.

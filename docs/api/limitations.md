@@ -61,7 +61,8 @@ Only one suggestion per call. Batch application is in [future-work.md](future-wo
 
 ### The plugin set is frozen at startup
 
-Discovery runs once. A plugin installed while the server is running is invisible until it restarts.
+Discovery runs once. A plugin installed while the server is running is invisible until it restarts -
+including to `GET /v1/technologies`.
 
 Per-request discovery would mean a filesystem walk on every keystroke of every connected client.
 This is the right trade for a server and the wrong one for a CLI, which is why the two composition

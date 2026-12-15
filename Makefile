@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install format lint typecheck test coverage-per-package schema schema-check check clean frontend-install frontend-dev frontend-build frontend-test frontend-lint frontend-api-types check-frontend
+.PHONY: help install format lint typecheck test coverage-per-package schema schema-check check clean frontend-install frontend-dev frontend-build frontend-test frontend-lint frontend-api-types check-frontend serve
 
 COVERAGE_FLOOR := 90
 
@@ -59,6 +59,9 @@ frontend-dev: ## Start the Vite dev server (port 5173, proxies /v1 to :8000)
 
 frontend-build: ## Build the frontend for production
 	cd $(FRONTEND) && pnpm build
+
+serve: frontend-build ## Build the Wizard and serve it with the API on one origin (ADR-0018)
+	uv run dps serve --frontend $(FRONTEND)/dist
 
 frontend-test: ## Run frontend tests
 	cd $(FRONTEND) && pnpm test

@@ -12,6 +12,30 @@ is in progress.
 
 ### Added
 
+**Wizard, increment 3 - finishing it** (`frontend/`, `dps-api`, `dps-cli`, M7)
+
+- **Validate on edit.** The draft is validated automatically after a short pause in editing, with
+  the latest request winning: a response for an older draft is discarded, never shown over a newer
+  one. An issue count follows the user through every step. Suggestions and generated artifacts are
+  cleared on edit rather than silently refreshed - a stale suggestion would 404 (ADR-0015) and a
+  stale artifact describes a different project.
+- **`GET /v1/technologies` and `GET /v1/technologies/{technology}`** - the installed technologies
+  and their settings schemas, built over the `TechnologyCatalog` and `SettingsSchemaResolver`
+  ports so no plugin manifest crosses the wire. `404 unknown_technology` carries
+  `detail.available`. See ADR-0017.
+- **Schema-driven component settings.** The Components step offers the installed technologies
+  (free text still allowed), sets the category from the catalog, and renders a settings form from
+  the plugin's JSON Schema, with the plugin author's descriptions as help text. The form renders;
+  the server validates - constraint violations arrive as `settings.schema` issues.
+- **`dps serve --frontend DIR`** (and `$DPS_FRONTEND_DIR`) serves the built Wizard from the API's
+  own origin, with an `index.html` fallback for client routes that never shadows `/v1`. `make
+  serve` builds and runs it. See ADR-0018.
+- ADR-0017 and ADR-0018. `AGENTS.md` and `CLAUDE.md` brought up to date, and a standing rule added
+  to them and `AGENT.md`: the living documents and ADRs are updated before each new phase's code.
+- Suggestion, generation and validation stores are latest-request-wins: a response that arrives
+  after a newer request, or after the draft changed, is dropped.
+- 872 Python tests, 183 frontend tests. M7 is complete.
+
 **Wizard UI** (`frontend/`, M7 increment 1)
 
 - The first code in DPS that is not Python. A Vite + React + TypeScript single-page application,

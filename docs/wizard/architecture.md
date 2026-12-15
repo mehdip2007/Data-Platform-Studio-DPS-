@@ -48,8 +48,9 @@ dps serve                  -> listens on 127.0.0.1:8000, no CORS headers
 
 From the browser's perspective every request is same-origin. The API never learns that browsers
 exist, which is exactly what ADR-0013's "loopback by default, no auth" stance wants. The proxy
-exists in development only — `vite build` produces static files, and how they are served in
-production is a later decision.
+exists in development only — `vite build` produces static files, and `dps serve --frontend DIR`
+serves them from the API's own origin, so production is same-origin too
+([ADR-0018](../architecture/ADR/ADR-0018-serving-the-built-wizard.md)).
 
 ## State: one store per concern
 
@@ -59,8 +60,19 @@ src/state/
 ├── validationStore.ts     the validation report + loading state
 ├── recommendationStore.ts the suggestions, and accepting one
 ├── generationStore.ts     the rendered artifacts
-└── persistenceStore.ts    saved versions, and the project list
+├── persistenceStore.ts    saved versions, and the project list
+├── technologyStore.ts     installed technologies and their settings schemas (increment 3)
+└── useAutoValidate.ts     validate-on-edit: debounce, latest-request-wins (increment 3)
 ```
+
+`technologyStore` holds what the *server* has installed, fetched once and cached per technology. It
+never touches the draft. The settings schema it holds is used to render `SettingsForm`; nothing in
+the frontend validates against it (ADR-0017).
+
+`useAutoValidate` is mounted once, in `WizardLayout`. On every new draft object it clears the
+suggestion and generation stores (both describe the previous draft) and restarts a debounce timer.
+`validationStore.validate` tags each request with a sequence number and drops any response that is
+not the newest, so a slow answer can never overwrite a fresher one.
 
 The last three arrived with increment 2 and follow the same rule as the first two: each holds one
 answer the API gave about the draft, none of them holds the draft. Only `projectStore` does, and it

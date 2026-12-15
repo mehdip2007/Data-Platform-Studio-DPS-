@@ -7,13 +7,16 @@ not that uvicorn works.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import uvicorn
 
 from dps.cli.main import main
 from dps.core.ports import InMemoryProjectRepository
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class Served:
@@ -35,6 +38,19 @@ def served(monkeypatch: pytest.MonkeyPatch) -> Served:
     recorder = Served()
     monkeypatch.setattr(uvicorn, "run", recorder)
     return recorder
+
+
+@pytest.fixture(autouse=True)
+def _no_frontend_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The developer running the suite may have $DPS_FRONTEND_DIR set; no test here should see it
+    # unless it sets it itself.
+    monkeypatch.delenv("DPS_FRONTEND_DIR", raising=False)
+
+
+@pytest.fixture
+def built_wizard(tmp_path: Path) -> Path:
+    (tmp_path / "index.html").write_text("<!doctype html><div id=root></div>")
+    return tmp_path
 
 
 @pytest.fixture
@@ -122,3 +138,56 @@ class TestServe:
         assert served.app == "dps.api:create_app"
         assert served.kwargs["reload"] is True
         assert "--reload" in capsys.readouterr().err
+
+
+class TestServeFrontend:
+    def test_without_frontend_only_the_api_is_served(
+        self, served: Served, repository: InMemoryProjectRepository
+    ) -> None:
+        main(["serve"], repository=repository)
+        assert not any(getattr(route, "path", "") == "/{path:path}" for route in served.app.routes)
+
+    def test_frontend_flag_serves_the_bundle(
+        self,
+        served: Served,
+        repository: InMemoryProjectRepository,
+        built_wizard: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        assert main(["serve", "--frontend", str(built_wizard)], repository=repository) == 0
+        assert any(getattr(route, "path", "") == "/{path:path}" for route in served.app.routes)
+        assert "the Wizard is at http://127.0.0.1:8000/" in capsys.readouterr().out
+
+    def test_the_environment_variable_is_honoured(
+        self,
+        served: Served,
+        repository: InMemoryProjectRepository,
+        built_wizard: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("DPS_FRONTEND_DIR", str(built_wizard))
+        assert main(["serve"], repository=repository) == 0
+        assert any(getattr(route, "path", "") == "/{path:path}" for route in served.app.routes)
+
+    def test_a_directory_that_is_not_a_build_refuses_to_start(
+        self,
+        served: Served,
+        repository: InMemoryProjectRepository,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        assert main(["serve", "--frontend", str(tmp_path)], repository=repository) == 1
+        assert not served.called
+        assert "make frontend-build" in capsys.readouterr().err
+
+    def test_reload_and_frontend_do_not_combine(
+        self,
+        served: Served,
+        repository: InMemoryProjectRepository,
+        built_wizard: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        code = main(["serve", "--reload", "--frontend", str(built_wizard)], repository=repository)
+        assert code == 2
+        assert not served.called
+        assert "pnpm dev" in capsys.readouterr().err

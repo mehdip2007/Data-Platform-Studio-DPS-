@@ -19,7 +19,8 @@ from typing import TYPE_CHECKING
 from fastapi import FastAPI
 
 from dps.api.errors import install_error_handlers
-from dps.api.routes import operations, projects
+from dps.api.frontend import mount_frontend
+from dps.api.routes import operations, projects, technologies
 from dps.backend import SqlAlchemyProjectRepository, create_engine, database_url
 from dps.generation import Generator
 from dps.plugin_sdk.registry import Registry
@@ -27,6 +28,8 @@ from dps.recommendation import Recommender
 from dps.validation import Validator
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from dps.core.ports import ProjectRepository
 
 __all__ = ["API_PREFIX", "create_app"]
@@ -47,6 +50,9 @@ described by `docs/reference/project-model.schema.json`. There is no API-specifi
 a document saved by the CLI is readable here with no translation.
 
 Every non-2xx response has the same body: `error`, `message`, `detail`.
+
+**Technologies** - `/v1/technologies` - what is installed on this server, and each technology's
+settings schema, for rendering a form. Read-only.
 
 **Nothing is authenticated.** Every endpoint is open, including `DELETE`.
 """
@@ -71,6 +77,7 @@ def create_app(
     repository: ProjectRepository | None = None,
     registry: Registry | None = None,
     configure_repository: bool = True,
+    frontend_dir: Path | None = None,
 ) -> FastAPI:
     """Build the application.
 
@@ -83,10 +90,15 @@ def create_app(
         configure_repository: Set ``False`` to start with no store even when ``$DPS_DATABASE_URL``
             is set. Exists so a test can exercise the 503 path without unsetting a variable that
             the rest of the suite may be relying on.
+        frontend_dir: A built Wizard (``frontend/dist``) to serve from the same origin, for every
+            path the API does not own. ``None`` serves the API only (ADR-0018).
 
     Returns:
         A configured application. Nothing is connected yet: building the engine opens no
         connection, so a database that is down does not prevent startup.
+
+    Raises:
+        FrontendNotBuiltError: When ``frontend_dir`` is given but holds no ``index.html``.
     """
     app = FastAPI(
         title="Data Platform Studio",
@@ -97,6 +109,10 @@ def create_app(
 
     resolved_registry = registry if registry is not None else Registry()
     app.state.registry = resolved_registry
+    # The technology routes see the registry only through these two core ports, so no manifest
+    # field can reach the wire (ADR-0017).
+    app.state.catalog = resolved_registry
+    app.state.settings_schemas = resolved_registry
 
     # Built once, not per request: the engines are stateless and cheap to hold, and rebuilding
     # them would mean re-reading every plugin's rules on every call.
@@ -123,4 +139,8 @@ def create_app(
     install_error_handlers(app)
     app.include_router(operations.router, prefix=API_PREFIX)
     app.include_router(projects.router, prefix=API_PREFIX)
+    app.include_router(technologies.router, prefix=API_PREFIX)
+    # Last: its route matches every path, and Starlette matches in registration order.
+    if frontend_dir is not None:
+        mount_frontend(app, frontend_dir, api_prefix=API_PREFIX)
     return app

@@ -332,6 +332,108 @@
         "title": "SuggestionModel",
         "type": "object"
       },
+      "TechnologiesResponse": {
+        "description": "Every technology installed on this server, sorted by name.",
+        "properties": {
+          "technologies": {
+            "items": {
+              "$ref": "#/components/schemas/TechnologySummary"
+            },
+            "title": "Technologies",
+            "type": "array"
+          }
+        },
+        "required": [
+          "technologies"
+        ],
+        "title": "TechnologiesResponse",
+        "type": "object"
+      },
+      "TechnologyDetail": {
+        "description": "One technology with its settings schema.\n\nThe schema is for rendering a form. It is not a client-side validator: ``/v1/validate``'s\n``settings.schema`` rule is the only authority on whether settings are acceptable (ADR-0017).",
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "settings_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plugin's JSON Schema for this technology's settings, as shipped, or null.",
+            "title": "Settings Schema"
+          },
+          "technology": {
+            "title": "Technology",
+            "type": "string"
+          }
+        },
+        "required": [
+          "technology",
+          "category",
+          "profile",
+          "settings_schema"
+        ],
+        "title": "TechnologyDetail",
+        "type": "object"
+      },
+      "TechnologySummary": {
+        "description": "One installed technology, as the catalog port sees it - never as its manifest (ADR-0017).",
+        "properties": {
+          "category": {
+            "description": "The stack layer, a StackCategory value.",
+            "title": "Category",
+            "type": "string"
+          },
+          "has_settings_schema": {
+            "description": "Whether GET /v1/technologies/{technology} will return a settings schema.",
+            "title": "Has Settings Schema",
+            "type": "boolean"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An advisory deployment hint, or null for none.",
+            "title": "Profile"
+          },
+          "technology": {
+            "description": "The value a component carries in `technology`.",
+            "title": "Technology",
+            "type": "string"
+          }
+        },
+        "required": [
+          "technology",
+          "category",
+          "profile",
+          "has_settings_schema"
+        ],
+        "title": "TechnologySummary",
+        "type": "object"
+      },
       "ValidateResponse": {
         "description": "The answer to \"is this project valid\".",
         "properties": {
@@ -458,7 +560,7 @@
     }
   },
   "info": {
-    "description": "Two surfaces that do not know about each other.\n\n**Operations** - `/v1/validate`, `/v1/recommend`, `/v1/generate` - take a project **in the request\nbody** and store nothing. They are pure functions of what was submitted, which is what lets a\nclient ask about a draft that has never been saved.\n\n**Persistence** - `/v1/projects/...` - saves, lists and loads versions. It does not validate.\n\nA project on the wire is always the canonical document: the JSON form of `dps.project.yaml`,\ndescribed by `docs/reference/project-model.schema.json`. There is no API-specific project type, so\na document saved by the CLI is readable here with no translation.\n\nEvery non-2xx response has the same body: `error`, `message`, `detail`.\n\n**Nothing is authenticated.** Every endpoint is open, including `DELETE`.\n",
+    "description": "Two surfaces that do not know about each other.\n\n**Operations** - `/v1/validate`, `/v1/recommend`, `/v1/generate` - take a project **in the request\nbody** and store nothing. They are pure functions of what was submitted, which is what lets a\nclient ask about a draft that has never been saved.\n\n**Persistence** - `/v1/projects/...` - saves, lists and loads versions. It does not validate.\n\nA project on the wire is always the canonical document: the JSON form of `dps.project.yaml`,\ndescribed by `docs/reference/project-model.schema.json`. There is no API-specific project type, so\na document saved by the CLI is readable here with no translation.\n\nEvery non-2xx response has the same body: `error`, `message`, `detail`.\n\n**Technologies** - `/v1/technologies` - what is installed on this server, and each technology's\nsettings schema, for rendering a form. Read-only.\n\n**Nothing is authenticated.** Every endpoint is open, including `DELETE`.\n",
     "title": "Data Platform Studio",
     "version": "0.2.0"
   },
@@ -839,6 +941,71 @@
         "summary": "Apply one suggestion to a submitted project",
         "tags": [
           "operations"
+        ]
+      }
+    },
+    "/v1/technologies": {
+      "get": {
+        "description": "Every installed technology, with its category and profile.\n\nAn empty list when no plugins are installed - \"nothing is installed\" is an answer, not an\nerror. Fixed at server start: a plugin installed while the server runs is not listed until it\nrestarts.",
+        "operationId": "list_technologies_v1_technologies_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechnologiesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List the technologies installed on this server",
+        "tags": [
+          "technologies"
+        ]
+      }
+    },
+    "/v1/technologies/{technology}": {
+      "get": {
+        "description": "One technology and the JSON Schema for its settings.\n\nRaises:\n    ApiError: 404 ``unknown_technology`` when nothing installed provides it.\n        ``detail.available`` lists what does, so a client can offer a choice instead of an\n        error - the same recovery shape as ``unknown_suggestion``.",
+        "operationId": "get_technology_v1_technologies__technology__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "technology",
+            "required": true,
+            "schema": {
+              "title": "Technology",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechnologyDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One installed technology, with its settings schema",
+        "tags": [
+          "technologies"
         ]
       }
     },

@@ -128,3 +128,38 @@ POST /v1/validate
 The most common cause is the API server not being started. The error names the exact command and
 URL, because the two-terminal workflow (API + frontend) is new to DPS and the user needs to know
 both halves must be running.
+
+## Validate on edit (increment 3)
+
+```
+user edits a field
+  -> projectStore updates the draft
+  -> useAutoValidate sees a new draft object
+       -> clears suggestions and generated artifacts (they describe the old draft)
+       -> restarts a 600 ms timer
+  -> timer fires
+  -> validationStore.validate(draft)        request #n
+       ...user keeps typing, request #n+1 is sent later...
+  -> response #n arrives after #n+1 was sent
+       -> discarded: only the newest request may write the report
+```
+
+Nothing is sent for a draft with no name or no components - the answer would be the same two
+issues on every keystroke of the first step.
+
+## Choosing a technology and filling in its settings (increment 3)
+
+```
+Components step mounts
+  -> technologyStore.fetchAll()           GET /v1/technologies (once per session)
+  -> Technology field offers the installed ones; free text still allowed
+user picks "postgres"
+  -> category set from the catalog entry
+  -> technologyStore.fetchSchema("postgres")   GET /v1/technologies/postgres (cached)
+  -> SettingsForm renders one input per schema property
+user sets max_connections = 0
+  -> projectStore.settings.max_connections = 0
+  -> validate on edit -> settings.schema issue: "0 is less than the minimum of 1"
+```
+
+The form never says the value is wrong itself; the server does (ADR-0017).

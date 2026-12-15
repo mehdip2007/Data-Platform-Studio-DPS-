@@ -20,8 +20,10 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, Field, field_serializer
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from dps.core.issues import Issue
-    from dps.core.ports import ProjectInfo, ProjectVersionInfo
+    from dps.core.ports import ProjectInfo, ProjectVersionInfo, TechnologyProfile
     from dps.generation.report import GenerationReport
     from dps.recommendation.report import RecommendationReport
     from dps.validation.report import ValidationReport
@@ -36,6 +38,9 @@ __all__ = [
     "ProjectsResponse",
     "RecommendResponse",
     "SavedVersion",
+    "TechnologiesResponse",
+    "TechnologyDetail",
+    "TechnologySummary",
     "ValidateResponse",
     "VersionEntry",
     "VersionsResponse",
@@ -303,3 +308,55 @@ class ProjectsResponse(BaseModel):
     def of(cls, infos: tuple[ProjectInfo, ...]) -> ProjectsResponse:
         """Render a project listing."""
         return cls(projects=[ProjectSummary.of(info) for info in infos])
+
+
+class TechnologySummary(BaseModel):
+    """One installed technology, as the catalog port sees it - never as its manifest (ADR-0017)."""
+
+    technology: str = Field(description="The value a component carries in `technology`.")
+    category: str = Field(description="The stack layer, a StackCategory value.")
+    profile: str | None = Field(description="An advisory deployment hint, or null for none.")
+    has_settings_schema: bool = Field(
+        description="Whether GET /v1/technologies/{technology} will return a settings schema."
+    )
+
+    @classmethod
+    def of(cls, profile: TechnologyProfile, *, has_settings_schema: bool) -> TechnologySummary:
+        """Render a catalog profile."""
+        return cls(
+            technology=profile.technology,
+            category=profile.category.value,
+            profile=None if profile.profile is None else profile.profile.value,
+            has_settings_schema=has_settings_schema,
+        )
+
+
+class TechnologiesResponse(BaseModel):
+    """Every technology installed on this server, sorted by name."""
+
+    technologies: list[TechnologySummary]
+
+
+class TechnologyDetail(BaseModel):
+    """One technology with its settings schema.
+
+    The schema is for rendering a form. It is not a client-side validator: ``/v1/validate``'s
+    ``settings.schema`` rule is the only authority on whether settings are acceptable (ADR-0017).
+    """
+
+    technology: str
+    category: str
+    profile: str | None
+    settings_schema: dict[str, Any] | None = Field(
+        description="The plugin's JSON Schema for this technology's settings, as shipped, or null."
+    )
+
+    @classmethod
+    def of(cls, profile: TechnologyProfile, schema: Mapping[str, Any] | None) -> TechnologyDetail:
+        """Render a catalog profile and its schema."""
+        return cls(
+            technology=profile.technology,
+            category=profile.category.value,
+            profile=None if profile.profile is None else profile.profile.value,
+            settings_schema=None if schema is None else dict(schema),
+        )

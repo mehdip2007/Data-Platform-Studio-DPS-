@@ -122,4 +122,6 @@ class TestTheAppFactory:
             "/v1/projects/{name}",
             "/v1/projects/{name}/versions",
             "/v1/projects/{name}/versions/{version_number}",
+            "/v1/technologies",
+            "/v1/technologies/{technology}",
         }

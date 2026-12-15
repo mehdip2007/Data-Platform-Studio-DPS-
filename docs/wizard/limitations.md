@@ -53,26 +53,30 @@ Persistence is now wired, but nothing autosaves. Closing the tab before pressing
 draft. Autosave would fill an append-only history with keystrokes, so it needs a decision, not just
 a timer.
 
-## No schema-driven component settings
+## Settings forms cover flat schemas
 
-A component's `settings` are plugin-defined (each plugin ships a JSON Schema for its settings). In
-increment 1, the Components step captures the structural fields (id, technology, category,
-version, display_name, description) but offers only a free-form fallback for `settings`, `ports`,
-`volumes`, and `secrets`. Proper schema-driven settings forms — where the Wizard fetches a
-plugin's settings schema and renders the right inputs — are an increment-2 concern, because they
-depend on a way to ask the API "what plugins are installed and what do their settings look like,"
-which does not exist yet.
+The Components step renders a settings form from the plugin's JSON Schema (ADR-0017): strings,
+numbers, integers, booleans, enums, and arrays of strings get a real input; anything else (nested
+objects, `oneOf`, `$ref`) gets a JSON text box for that one property. The form does not validate -
+constraints like `minimum`, `pattern` or `if`/`then` come back from the server as `settings.schema`
+issues, through the same issue list as everything else. An empty input removes the key, so the
+plugin's default applies.
 
-The consequence: a user can build a project that validates against the model's structural rules,
-but they cannot yet fill in a plugin's specific settings through the UI. They can still paste a
-complete component (with settings) into the YAML and the Wizard will carry it through.
+A technology that is not installed has no schema to render, so its settings can only be carried
+through from a loaded document.
 
-## No production build serving
+## Validation runs as you type, but suggestions do not
 
-`vite dev` against `dps serve` is the only way to run the Wizard today. How the built frontend
-(`vite build`'s static output) is served — by `dps serve` itself, by a separate static server, or
-otherwise — is deferred. The Vite dev proxy is a development-time mechanism and does not exist in
-the built bundle.
+The draft is validated automatically after a short pause in editing (and on demand). Suggestions
+and generated artifacts are *cleared* when the draft changes rather than refreshed: a suggestion id
+from an older draft would 404 (ADR-0015), and an artifact from an older draft describes a different
+project. Ask for them again from the Review step.
+
+## Serving needs a build
+
+`dps serve --frontend frontend/dist` (or `make serve`) serves the Wizard from the API's own origin
+(ADR-0018), but it serves whatever was last built. After changing the frontend, rebuild - or use
+`pnpm dev`, which is still the editing workflow.
 
 ## No authentication
 

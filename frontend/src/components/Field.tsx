@@ -16,6 +16,8 @@ interface FieldProps {
   required?: boolean;
   placeholder?: string;
   describedById?: string;
+  /** The id of a `<datalist>` offering suggestions; free text stays allowed. */
+  list?: string;
   children?: ReactNode;
 }
 
@@ -27,6 +29,7 @@ export function TextField({
   required,
   placeholder,
   describedById,
+  list,
 }: FieldProps) {
   const id = useId();
   const errorId = error ? `${id}-error` : undefined;
@@ -44,6 +47,7 @@ export function TextField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
+        list={list}
         aria-required={required || undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
