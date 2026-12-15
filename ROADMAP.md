@@ -12,7 +12,7 @@ falls here before building something that depends on a milestone that has not ha
 | **M4** | Recommendation | ✅ Done (unreleased) | Deterministic rule engine, `dps recommend`, AI-advisor port for M10 |
 | **M5** | Artifact Generator | ✅ Done (unreleased) | Docker Compose via Jinja2 templates; the TemplateProvider port |
 | **M6** | Backend | ✅ Done (unreleased) | Persistence and versioning; the FastAPI HTTP API |
-| **M7** | Wizard | ▶ In progress (increment 3 of 3) | Guided UI for beginners |
+| **M7** | Wizard | ✅ Done (unreleased) | Guided UI for beginners |
 | **M8** | Canvas | Planned | React Flow canvas for experienced users |
 | **M9** | Deployment | Planned | Incremental, Docker-first deployment |
 | **M10** | AI Copilot | Planned | Conversational architecture design |
@@ -245,7 +245,7 @@ that is an ADR of its own.
 
 See [ADR-0013](docs/architecture/ADR/ADR-0013-http-api.md) and [docs/api/](docs/api/overview.md).
 
-## In progress: M7 - Wizard
+## Done: M7 - Wizard
 
 A guided, form-driven UI for the engineer who is competent in software but new to the data stack.
 The Wizard is DPS's front door ([PRODUCT.md](PRODUCT.md)): the user answers a sequence of questions,
@@ -322,7 +322,7 @@ Deferred: batch apply (needs a partial-success response shape), autosave (would 
 history with keystrokes), and schema-driven component settings (needs an endpoint exposing plugin
 settings schemas, which does not exist).
 
-### Increment 3 - finishing the Wizard (in progress)
+### Increment 3 - finishing the Wizard (done)
 
 The three items that stood between the Wizard and being usable without the CLI next to it. When
 this increment merges, M7 is done.

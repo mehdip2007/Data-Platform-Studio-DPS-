@@ -12,8 +12,8 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M7 - Wizard, increment 3 of 3 (increments 1-2 and optimistic concurrency merged) |
-| **Last completed** | M6 - persistence and the HTTP API |
+| **Current phase** | M8 - Canvas (planned: ADRs and `docs/canvas/` come first) |
+| **Last completed** | M7 - the Wizard (increment 3: validate on edit, schema-driven settings, `dps serve --frontend`) |
 | **Known technical debt** | None |
 
 ### Completed modules
@@ -84,8 +84,7 @@ updated at the end of every milestone and is the fastest way to recover context.
 ### Not yet built
 
 The Canvas (M8), deployment (M9), the AI copilot itself (M10, behind the `Advisor` port M4 already
-declares), reverse engineering (M11), and authentication. The Wizard (M7) exists and is in its last
-increment.
+declares), reverse engineering (M11), and authentication. The Wizard (M7) is complete.
 
 Do not tell a user that any of these exists, and do not build against a milestone that has not
 happened.
@@ -240,9 +239,9 @@ See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-docume
 
 ---
 
-## In progress: M7 increment 3 - finishing the Wizard
+## Done: M7 increment 3 - finishing the Wizard
 
-Three items, then M7 is done (scope in `ROADMAP.md`):
+Three items; with them M7 is done (scope in `ROADMAP.md`):
 
 1. **Validate on edit** - debounced, latest-request-wins; suggestions and artifacts are cleared on
    edit rather than auto-refreshed. A UI decision, no ADR.

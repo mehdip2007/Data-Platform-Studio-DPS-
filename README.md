@@ -12,7 +12,7 @@ Everything is derived from one Canonical Project Model. Nothing bypasses it.
 > **Status: early.** Milestones M1-M6 are complete: the Canonical Project Model and its file
 > format, the Plugin SDK with the `dps` command, the validation engine, the deterministic
 > recommendation engine, the Docker Compose artifact generator, and the backend (PostgreSQL
-> persistence and a FastAPI HTTP API). M7 (the Wizard UI) is in its final increment. See
+> persistence and a FastAPI HTTP API). M7 (the Wizard UI) is complete. See
 > [ROADMAP.md](ROADMAP.md).
 
 ## Quickstart
@@ -214,7 +214,7 @@ dps-api/            dps-api: the FastAPI HTTP API (validate, recommend, generate
 dps-cli/            dps-cli: the `dps` command
 plugins/            one isolated plugin per supported technology (each with its own templates/)
 backend/            reserved (empty)                                       (M6 landed in dps-api/)
-frontend/           the Wizard UI (Vite + React + TypeScript)              (M7, final increment)
+frontend/           the Wizard UI (Vite + React + TypeScript)              (M7)                
 deployments/        deployment assets                                      (M9)
 tests/              unit, property and integration suites
 scripts/            developer and CI utilities

@@ -32,6 +32,9 @@ is in progress.
   serve` builds and runs it. See ADR-0018.
 - ADR-0017 and ADR-0018. `AGENTS.md` and `CLAUDE.md` brought up to date, and a standing rule added
   to them and `AGENT.md`: the living documents and ADRs are updated before each new phase's code.
+- Suggestion, generation and validation stores are latest-request-wins: a response that arrives
+  after a newer request, or after the draft changed, is dropped.
+- 872 Python tests, 183 frontend tests. M7 is complete.
 
 **Wizard UI** (`frontend/`, M7 increment 1)
 

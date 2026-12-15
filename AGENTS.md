@@ -6,8 +6,9 @@
 Users design a data architecture (YAML, a guided Wizard, later a Canvas); DPS validates it, suggests
 fixes, and generates runnable artifacts (Docker Compose today).
 
-**Current state:** M0–M6 complete and merged. **M7 (Wizard) is in progress — increment 3 of 3**
-(validate on edit, schema-driven settings, production serving). M8–M11 are planned, not started.
+**Current state:** M0–M7 complete (M7 increment 3 — validate on edit, schema-driven settings,
+`dps serve --frontend` — on branch `m7-increment-3`). **M8 (Canvas) is next** and starts with its
+ADRs and `docs/canvas/`. M8–M11 are planned, not started.
 `ROADMAP.md` is the authority on milestone status; `AGENT.md` on current state.
 
 ## Standing rule: documents before the next phase

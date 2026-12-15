@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository state
 
-Milestones **M0-M6 are complete and merged**. **M7 (the Wizard) is in progress, increment 3 of 3**: validate on edit, schema-driven component settings (ADR-0017), and serving the built Wizard from `dps serve` (ADR-0018). Eight Python distributions live in one uv workspace, all exposing the `dps` namespace package, plus the `frontend/` Vite + React + TypeScript app:
+Milestones **M0-M7 are complete**. M7's last increment added validate on edit, schema-driven component settings over `GET /v1/technologies` (ADR-0017), and serving the built Wizard from `dps serve --frontend` (ADR-0018). Eight Python distributions live in one uv workspace, all exposing the `dps` namespace package, plus the `frontend/` Vite + React + TypeScript app:
 
 | Distribution | Package | What it is |
 |---|---|---|
@@ -121,7 +121,7 @@ Files are kept small on purpose (no god modules). A new concept gets a new modul
 - **Errors explain why.** Every error in `dps.core.errors` carries structured attributes and a message that says what went wrong *and* why it is a problem. Match that standard.
 - **Documents before code.** A milestone updates `docs/<module>/`, `ROADMAP.md`, `AGENT.md`, `HANDOFF.md` and `CHANGELOG.md` *before* its implementation, not as a trailing commit. Writing the design in prose while it is still cheap to change is the point; documents written afterwards only describe whatever got built.
 
-`ROADMAP.md` sequences M0 through M11 and records which are done. Check where a request falls before building something that depends on a milestone that has not happened yet. **M7 increment 3 is current; M8 (the Canvas) is next** and starts with its own ADRs and `docs/canvas/`.
+`ROADMAP.md` sequences M0 through M11 and records which are done. Check where a request falls before building something that depends on a milestone that has not happened yet. **M7 is done; M8 (the Canvas) is next** and starts with its own ADRs and `docs/canvas/`.
 
 ### Standing rule: update the living documents before the next phase
 

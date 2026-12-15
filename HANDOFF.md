@@ -7,7 +7,8 @@ See `AGENT.md` for the durable project constitution; this file is the fast-movin
 
 Milestones **M1-M6 are complete and merged to `main`**. **M7 - the Wizard** increments 1 and 2
 (PR #7) and optimistic concurrency (PR #8, ADR-0016) are merged. **M7 increment 3** - the last one -
-is on the `m7-increment-3` branch; its scratchpad is `HANDOFF-m7-increment-3.md`.
+is built on the `m7-increment-3` branch (both gates green); its scratchpad is
+`HANDOFF-m7-increment-3.md`. Once it merges, M7 is done.
 
 Eight Python distributions live in one uv workspace under the `dps` namespace package: `dps-core`,
 `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-generation`, `dps-backend`,
@@ -25,11 +26,10 @@ Eight Python distributions live in one uv workspace under the `dps` namespace pa
 
 ## Next steps
 
-1. Finish and merge M7 increment 3 (see the scratchpad).
-2. Close M7 in the living documents: ROADMAP M7 ✅, AGENT "Last completed", CHANGELOG.
-3. **M8 - Canvas**: docs and ADRs first (`docs/canvas/`, canvas positions in or out of the model,
+1. Open a PR for `m7-increment-3` and merge it. The living documents already say M7 is done.
+2. **M8 - Canvas**: docs and ADRs first (`docs/canvas/`, canvas positions in or out of the model,
    graph keyboard navigation, optimistic local edits vs ADR-0015), then code.
-4. Cross-cutting, still deferred with reasons: typed project diffing (wanted by conflict
+3. Cross-cutting, still deferred with reasons: typed project diffing (wanted by conflict
    resolution), health endpoint (wanted by M9), authentication (needs a user model ADR), PyPI
    publishing, plugin authoring guide.
 
@@ -47,6 +47,10 @@ Eight Python distributions live in one uv workspace under the `dps` namespace pa
   above empty states.
 - **After any API change**: `make schema` then `make frontend-api-types`; both outputs are committed
   and drift-checked.
+- **Stores answering about the draft are latest-request-wins** (a module-level sequence number, and
+  `clear()` bumps it). A new store of that kind needs the same guard, or validate-on-edit will let a
+  slow response overwrite a fresh one.
+- **user-event treats `[` and `{` as key descriptors.** Type `[[` / `{{` to get a literal one.
 
 ## Known warts
 
