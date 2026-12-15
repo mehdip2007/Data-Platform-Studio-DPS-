@@ -12,7 +12,7 @@ falls here before building something that depends on a milestone that has not ha
 | **M4** | Recommendation | ✅ Done (unreleased) | Deterministic rule engine, `dps recommend`, AI-advisor port for M10 |
 | **M5** | Artifact Generator | ✅ Done (unreleased) | Docker Compose via Jinja2 templates; the TemplateProvider port |
 | **M6** | Backend | ✅ Done (unreleased) | Persistence and versioning; the FastAPI HTTP API |
-| **M7** | Wizard | ▶ In progress | Guided UI for beginners |
+| **M7** | Wizard | ▶ In progress (increment 3 of 3) | Guided UI for beginners |
 | **M8** | Canvas | Planned | React Flow canvas for experienced users |
 | **M9** | Deployment | Planned | Incremental, Docker-first deployment |
 | **M10** | AI Copilot | Planned | Conversational architecture design |
@@ -271,7 +271,7 @@ a drift check in CI - the same convention the Python side uses for `project-mode
 The accessibility target is **WCAG 2.1 AA**, decided up front ([PRODUCT.md](PRODUCT.md)) because it
 is expensive to retrofit, and enforced statically by `eslint-plugin-jsx-a11y`.
 
-### Increment 1 - the teaching loop (in progress)
+### Increment 1 - the teaching loop (done)
 
 The core interaction: design (guided form) → validate → read the remedy → edit. Scope:
 
@@ -286,7 +286,7 @@ The core interaction: design (guided form) → validate → read the remedy → 
   validation on edit is increment 2 - the API already supports it (it takes the draft in the body
   and stores nothing), so this is a UI choice, not an architectural limit
 
-### Increment 2 - the rest of the loop (in progress)
+### Increment 2 - the rest of the loop (done, PR #7; optimistic concurrency followed in PR #8)
 
 Recommendations (accept/apply), generation (artifact preview and download), and persistence (save,
 load, version history).
@@ -321,6 +321,38 @@ Scope:
 Deferred: batch apply (needs a partial-success response shape), autosave (would fill an append-only
 history with keystrokes), and schema-driven component settings (needs an endpoint exposing plugin
 settings schemas, which does not exist).
+
+### Increment 3 - finishing the Wizard (in progress)
+
+The three items that stood between the Wizard and being usable without the CLI next to it. When
+this increment merges, M7 is done.
+
+- **Validate on edit.** The Wizard validates the draft automatically, debounced, as it changes.
+  ADR-0013 shaped the operations surface for exactly this; it is a UI decision, not an
+  architectural one. A response for an older draft is discarded, never shown over a newer one, and
+  the on-demand Validate button stays for users who want it. Suggestions and generated artifacts
+  are *not* refreshed automatically - they are cleared when the draft changes, because a stale
+  suggestion would 404 (ADR-0015) and a stale artifact would describe a different project.
+- **Schema-driven component settings.** `GET /v1/technologies` and
+  `GET /v1/technologies/{technology}` expose the installed technologies and their settings schemas,
+  built over the `TechnologyCatalog` and `SettingsSchemaResolver` ports - never the manifest.
+  The Components step offers the installed technologies and renders a settings form from the
+  schema. The schema is for rendering; the server still validates
+  ([ADR-0017](docs/architecture/ADR/ADR-0017-technology-catalog-over-http.md)).
+- **Production serving.** `dps serve --frontend DIR` (or `$DPS_FRONTEND_DIR`) serves the built
+  Wizard from the API's own origin, with a client-side-routing fallback that never shadows `/v1`.
+  `make serve` builds and runs it. One process, no Node at runtime, still no CORS
+  ([ADR-0018](docs/architecture/ADR/ADR-0018-serving-the-built-wizard.md)).
+
+Still deferred, each for its stated reason: batch apply, autosave, client-side pre-validation, and
+resolving a conflict by diff.
+
+## Next: M8 - Canvas
+
+Planned, not started. Starts with its own ADR(s) and `docs/canvas/` before any code: layout and
+whether canvas positions belong in the project model (they would change the canonical document,
+which is ADR-0003/0004 territory), keyboard navigation of a graph for WCAG 2.1 AA, and whether the
+Canvas wants optimistic local edits (which would reopen ADR-0015).
 
 ## Deferred, with a reason
 

@@ -86,10 +86,13 @@ This means the body could not be parsed as a project document. It is not the sam
 has validation errors" — that is a `200`. The Wizard treats this as a bug in its own document
 builder, because a draft the UI assembled should always parse.
 
-## The other endpoints (typed, not used in increment 1)
+## The other endpoints
 
-| Method | Path | Increment | What the UI will use it for |
+| Method | Path | Increment | What the UI uses it for |
 |---|---|---|---|
+| GET | `/v1/technologies` | 3 | the installed technologies, offered in the Components step |
+| GET | `/v1/technologies/{technology}` | 3 | one technology's settings schema, rendered as a form (ADR-0017) |
+| POST | `/v1/recommend/apply` | 2 | accept one suggestion (ADR-0015) |
 | POST | `/v1/recommend` | 2 | suggest fixes for the issues found, with an accept/apply UI |
 | POST | `/v1/generate` | 2 | render the validated draft into Docker Compose, show the artifacts |
 | POST | `/v1/projects` | 2 | save the draft |
@@ -101,7 +104,10 @@ builder, because a draft the UI assembled should always parse.
 
 The shapes are all in the committed [`openapi.json`](../reference/openapi.json) and, from there,
 in the generated `src/api/openapi.d.ts`. The client in `src/api/client.ts` is typed for every
-endpoint, so the increment-2 UIs compile against types that already exist.
+endpoint.
+
+`POST /v1/validate` is also what validate-on-edit calls (increment 3): the same request, sent
+automatically after the draft has been still for a short debounce.
 
 ## The error body, always
 

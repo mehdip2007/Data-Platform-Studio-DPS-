@@ -24,6 +24,8 @@ outlives a single release, it needs an ADR.
 | [0014](ADR-0014-frontend-stack.md) | The frontend stack: Vite, React and TypeScript | Accepted | M7 |
 | [0015](ADR-0015-applying-a-suggestion.md) | Applying a suggestion is a server operation | Accepted | M7 |
 | [0016](ADR-0016-optimistic-concurrency.md) | Optimistic concurrency on save: If-Match, and a 409 that explains itself | Accepted | M7 |
+| [0017](ADR-0017-technology-catalog-over-http.md) | The technology catalog over HTTP, for schema-driven settings | Accepted | M7 |
+| [0018](ADR-0018-serving-the-built-wizard.md) | `dps serve` serves the built Wizard | Accepted | M7 |
 
 ## Writing one
 

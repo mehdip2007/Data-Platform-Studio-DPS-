@@ -5,99 +5,57 @@ See `AGENT.md` for the durable project constitution; this file is the fast-movin
 
 ## Current progress
 
-Milestones **M1-M6 are complete and merged to `main`** (PRs #1-#6). **M7 - the Wizard** is in
-progress on the `m7-wizard` branch: the documentation is written (ADR-0014, `docs/wizard/`, living
-docs) and the implementation is next.
+Milestones **M1-M6 are complete and merged to `main`**. **M7 - the Wizard** increments 1 and 2
+(PR #7) and optimistic concurrency (PR #8, ADR-0016) are merged. **M7 increment 3** - the last one -
+is on the `m7-increment-3` branch; its scratchpad is `HANDOFF-m7-increment-3.md`.
 
 Eight Python distributions live in one uv workspace under the `dps` namespace package: `dps-core`,
 `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-generation`, `dps-backend`,
-`dps-api`, `dps-cli`. The `frontend/` directory is a separate Vite + React + TypeScript application,
-managed with pnpm — the first non-Python code in DPS.
+`dps-api`, `dps-cli`. `frontend/` is the Wizard (Vite + React + TS, pnpm 11).
 
-- **M1 - Core**: the immutable Canonical Project Model, its YAML/JSON codec, JSON Schema, and
-  migrations. `core/` never imports outward (ADR-0001); technologies are opaque plugin ids the
-  core does not interpret (ADR-0003).
-- **M2 - Plugin SDK**: plugin manifests (`plugin.yaml`), discovery across `--plugin-path`,
-  `./plugins/`, `~/.dps/plugins/`, `$DPS_PLUGIN_PATH`, and entry points; the `Registry`; the
-  `postgres` reference plugin; `dps plugins list` / `show`.
-- **M3 - Validation**: the rule engine, `dps validate`, and the dbt plugin. Every issue explains
-  what is wrong and why it matters. See ADR-0008, ADR-0009.
-- **M4 - Recommendation**: the deterministic `Suggestion` / `RecommendationRule` engine,
-  `dps recommend [--accept ID]`, and the `Advisor` port reserved for the M10 AI copilot. Every
-  suggestion is verified by applying it and re-validating before it is offered. See ADR-0010.
-- **M5 - Artifact Generator**: `dps-generation` renders a validated `Project` into Docker Compose
-  via Jinja2 plugin templates, through the `TemplateProvider` port. Plugin templates render only
-  the technology-specific fragment; the engine owns the structural fields. `dps generate`, gated on
-  validation. See ADR-0011.
-- **M6 - Backend**: `dps-backend` (a versioned document store, append-only, the core's first async
-  port) and `dps-api` (FastAPI over the repository and the three engines). Two surfaces that do not
-  know about each other: operations (`/v1/validate`, `/v1/recommend`, `/v1/generate`) take a project
-  in the body and store nothing; persistence (`/v1/projects/...`) saves and does not validate. The
-  wire format is the canonical document - no API-specific project type. `dps serve` binds loopback
-  by default. Committed OpenAPI schema with a drift check. See ADR-0012, ADR-0013, `docs/backend/`,
-  `docs/api/`.
-- **M7 - Wizard (in progress)**: a Vite + React + TS SPA in `frontend/`, the first non-Python code.
-  Guided form for beginners: design → validate → read the remedy → edit. The dev server proxies
-  `/v1` to `dps serve`; no CORS on the API. API types generated from `openapi.json` with a drift
-  check. WCAG 2.1 AA. See ADR-0014 and `docs/wizard/`.
-
-## Completed subtasks (this session)
-
-- Synced `main` with the merged M6 PR (#6). M6 is fully landed — both increments.
-- Wrote **ADR-0014** (frontend stack: Vite + React + TS, pnpm, dev proxy, generated API types,
-  Zustand + Immer, WCAG 2.1 AA) and added it to the ADR index.
-- Wrote `docs/wizard/` (overview, architecture, api, sequence, limitations, future-work).
-- Updated living docs: README (status banner, layout table, docs table), ROADMAP (M6 done, M7
-  in progress with full scope), AGENT.md (phase, commands, two new architectural facts), CHANGELOG
-  (M7 increment 1 block), this file.
-- All documentation committed before any frontend code, per the standing convention.
+- **M1 - Core**: the immutable Canonical Project Model, codec, JSON Schema, migrations.
+- **M2 - Plugin SDK**: manifests, discovery, the `Registry`, `dps plugins`.
+- **M3 - Validation**: the rule engine, `dps validate`, the dbt plugin (ADR-0008, ADR-0009).
+- **M4 - Recommendation**: verified suggestions, `dps recommend`, the `Advisor` port (ADR-0010).
+- **M5 - Artifact Generator**: Docker Compose from plugin templates (ADR-0011).
+- **M6 - Backend**: versioned document store and the FastAPI API (ADR-0012, ADR-0013).
+- **M7 - Wizard**: guided form → validate → accept a fix → generate → save, with conflict detection
+  (ADR-0014, ADR-0015, ADR-0016). Increment 3 adds validate on edit, schema-driven settings over
+  `/v1/technologies` (ADR-0017), and `dps serve --frontend` (ADR-0018).
 
 ## Next steps
 
-**M7 increment 1 implementation**, in build order that keeps `make check` green throughout:
+1. Finish and merge M7 increment 3 (see the scratchpad).
+2. Close M7 in the living documents: ROADMAP M7 ✅, AGENT "Last completed", CHANGELOG.
+3. **M8 - Canvas**: docs and ADRs first (`docs/canvas/`, canvas positions in or out of the model,
+   graph keyboard navigation, optimistic local edits vs ADR-0015), then code.
+4. Cross-cutting, still deferred with reasons: typed project diffing (wanted by conflict
+   resolution), health endpoint (wanted by M9), authentication (needs a user model ADR), PyPI
+   publishing, plugin authoring guide.
 
-1. `frontend/` Vite + React + TS scaffold: `package.json`, `vite.config.ts` (proxy), `tsconfig.json`
-   (strict), `eslint.config.js` (flat, jsx-a11y), `vitest.config.ts`, `index.html`, `src/main.tsx`
-2. `make` targets (`frontend-install`, `frontend-dev`, `frontend-build`, `frontend-test`,
-   `frontend-lint`, `frontend-api-types`, `check-frontend`) and a frontend CI job
-3. Generated API client (`openapi-typescript` on `openapi.json` → `openapi.d.ts`) + `model.ts`
-4. Project-builder store (Zustand + Immer) + validation store + tests
-5. Five-step guided wizard UI (meta, components, connections, environments, review) + tests
-6. IssueCard / IssueList (four fields: rule, severity, message, remedy) + wire into ReviewStep
-7. Integration test + verify `make check` and `make check-frontend` both green
-8. Push `m7-wizard`, open PR
+## Traps worth knowing (carried from the M7 scratchpad)
 
-Then **M7 increment 2**: recommendations (accept/apply), generation (artifact preview), persistence
-(save/load/version history), schema-driven component settings.
+- **Zustand selectors returning derived arrays loop forever.** Use `useShallow` for any selector
+  that returns a new array or object.
+- **Controlled textareas that parse on change wipe themselves.** Parse on blur with `defaultValue`.
+- **pnpm 11 build grants** are `allowBuilds: { esbuild: true }` in `pnpm-workspace.yaml`; the pnpm
+  10 spellings are silently ignored.
+- **`pnpm test` green does not mean `typecheck` green** - vitest does not typecheck. Run
+  `make check-frontend`.
+- **`vi.fn(() => ...)` infers zero parameters**; declare the ones a test reads back.
+- **An early return can swallow a transient notice** (the stale-suggestion bug). Render notices
+  above empty states.
+- **After any API change**: `make schema` then `make frontend-api-types`; both outputs are committed
+  and drift-checked.
 
-## Decisions made this session, worth knowing about
+## Known warts
 
-**The frontend stack is Vite, not Next.js.** The README said "Next.js"; PRODUCT.md explicitly said
-that was not a commitment and the stack should be decided in an ADR at M7. ADR-0014 records why
-Vite wins: DPS is a loopback-bound local tool, not a site — SSR, a Node server, and SEO are all
-cost with no benefit here. Vite's dev proxy solves the no-CORS gap without touching the API. The
-Canvas (M8) shares the stack (React Flow is React).
-
-**The dev proxy replaces CORS.** The Vite dev server (`:5173`) proxies `/v1` to `dps serve`
-(`:8000`). From the browser, every request is same-origin. ADR-0013's "loopback by default, no
-auth, no CORS" stance is unchanged — the frontend adds no network listener of its own in production
-(it is static files).
-
-**API types are generated and drift-checked.** `openapi-typescript` reads the committed
-`openapi.json` and emits `src/api/openapi.d.ts`. `make check-frontend` (and CI) run it in `--check`
-mode. This mirrors `make schema-check` — a committed artifact is the source of truth, and a silent
-drift is a CI failure.
-
-## Open bugs
-
-None known. `make check` is clean (807 Python tests, 27 skipped, 98.38% coverage). The frontend
-suite does not exist yet — it is Phase 2.
+- `ReviewStep` reads five stores and is the largest component; split it the next time it grows.
+- Accepting a suggestion costs three requests (apply, validate, recommend). Fine on loopback.
+- The YAML preview in `ReviewStep` is a minimal serializer, not the canonical codec.
 
 ## Housekeeping notes
 
 - Untracked-but-intentionally-not-added: `AGENT copy.md`, `claude_code_zai_env.sh`, and tool-config
-  directories (`.claude/`, `.serena/`, `.zcode/`, `.github/agents|hooks|skills/`). Leave them
-  untracked unless separately asked.
-- Local/remote feature branches `m3-validation` and `m4-recommendation` still exist post-merge and
-  have not been deleted (not requested).
-- The PostgreSQL integration tests' first real CI run came with PR #6 (M6). No issues reported.
+  directories (`.claude/`, `.serena/`, `.zcode/`, `.github/agents|hooks|skills/`).
+- Remote feature branches from merged milestones still exist; not deleted (not requested).

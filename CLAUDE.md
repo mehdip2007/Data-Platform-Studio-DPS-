@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository state
 
-Milestones **M0-M5 are complete**, and **M6's first increment** (persistence and versioning) with them. Seven distributions live in one uv workspace, all exposing the `dps` namespace package:
+Milestones **M0-M6 are complete and merged**. **M7 (the Wizard) is in progress, increment 3 of 3**: validate on edit, schema-driven component settings (ADR-0017), and serving the built Wizard from `dps serve` (ADR-0018). Eight Python distributions live in one uv workspace, all exposing the `dps` namespace package, plus the `frontend/` Vite + React + TypeScript app:
 
 | Distribution | Package | What it is |
 |---|---|---|
@@ -14,11 +14,13 @@ Milestones **M0-M5 are complete**, and **M6's first increment** (persistence and
 | `dps-recommendation` | `dps.recommendation` | Proposed fixes, verified before they are offered |
 | `dps-generation` | `dps.generation` | Docker Compose, from plugin Jinja2 templates |
 | `dps-backend` | `dps.backend` | The versioned document store for projects |
+| `dps-api` | `dps.api` | FastAPI: operations, persistence, technology catalog, optional Wizard serving |
 | `dps-cli` | `dps.cli` | The `dps` command |
+| `frontend/` (pnpm) | — | The Wizard: Vite + React + TS, Zustand + Immer (ADR-0014) |
 
-`frontend/`, `templates/` and `deployments/` are still empty, and `backend/` holds nothing — the persistence package is `dps-backend/`, not `backend/`, which is reserved for M6's FastAPI server. Do not build against any of them, and do not tell the user they exist.
+`templates/` and `deployments/` are empty placeholders. Do not build against them, and do not tell the user they exist.
 
-**What does not exist yet:** the HTTP API (M6 increment 2), any UI (M7 Wizard, M8 Canvas), deployment (M9), the AI copilot behind M4's `Advisor` port (M10), reverse engineering (M11).
+**What does not exist yet:** the Canvas (M8), deployment (M9), the AI copilot behind M4's `Advisor` port (M10), reverse engineering (M11), authentication of any kind.
 
 `AGENT.md` is the authority on current state and is updated at the end of every milestone. If this file and `AGENT.md` disagree, `AGENT.md` is right and this one is stale.
 
@@ -38,7 +40,9 @@ make check
 
 `make check` is exactly what CI runs: `ruff format --check`, `ruff check`, `mypy` (strict), `pytest` with branch coverage, and a check that the committed JSON Schema still matches the model.
 
-Individual targets: `make format`, `make lint`, `make typecheck`, `make test`, `make schema`.
+Individual targets: `make format`, `make lint`, `make typecheck`, `make test`, `make schema` (regenerates both the project-model JSON Schema and `openapi.json`).
+
+Frontend (pnpm 11, Node 22+): `make check-frontend` is its `make check`. After any API change run `make schema` then `make frontend-api-types` — both generated files are committed and drift-checked. `make serve` builds the Wizard and runs `dps serve --frontend frontend/dist`.
 
 Run a single test:
 
@@ -73,6 +77,10 @@ Each is recorded in an ADR. Changing any of them requires a new ADR, not a code 
 5. **Derived data is derived.** `Project.graph` is rebuilt on each access. Do not cache topology onto the model.
 6. **Everything round-trips.** Anything the model accepts must survive a project-file round-trip unchanged. Enforced by a hypothesis property test. This is why the model rejects control characters that YAML would silently rewrite. (ADR-0004)
 7. **`dps` is a PEP 420 namespace package.** There is deliberately no `core/src/dps/__init__.py`. Adding one would silently shadow every future `dps.*` distribution. (ADR-0002)
+8. **The wire format is the canonical document.** No API- or frontend-specific project type. (ADR-0013)
+9. **The frontend never computes a model change and never re-implements validation.** Suggestions are applied by `POST /v1/recommend/apply`; settings schemas are fetched to *render* a form, and the server's `settings.schema` rule validates. (ADR-0015, ADR-0017)
+10. **The API exposes technologies through the core ports, never a plugin manifest.** (ADR-0017)
+11. **No CORS on the API.** In dev the Vite proxy makes requests same-origin; in production `dps serve --frontend` serves the bundle from the API's own origin, and never shadows `/v1`. (ADR-0014, ADR-0018)
 
 ### Where things live
 
@@ -113,7 +121,11 @@ Files are kept small on purpose (no god modules). A new concept gets a new modul
 - **Errors explain why.** Every error in `dps.core.errors` carries structured attributes and a message that says what went wrong *and* why it is a problem. Match that standard.
 - **Documents before code.** A milestone updates `docs/<module>/`, `ROADMAP.md`, `AGENT.md`, `HANDOFF.md` and `CHANGELOG.md` *before* its implementation, not as a trailing commit. Writing the design in prose while it is still cheap to change is the point; documents written afterwards only describe whatever got built.
 
-`ROADMAP.md` sequences M0 through M11 and records which are done. Check where a request falls before building something that depends on a milestone that has not happened yet. **M6 increment 2 — the FastAPI HTTP server — is next**, over the `ProjectRepository` the first increment delivered.
+`ROADMAP.md` sequences M0 through M11 and records which are done. Check where a request falls before building something that depends on a milestone that has not happened yet. **M7 increment 3 is current; M8 (the Canvas) is next** and starts with its own ADRs and `docs/canvas/`.
+
+### Standing rule: update the living documents before the next phase
+
+Before writing code for any new phase, milestone or increment — without being asked — make a docs-only commit that updates `ROADMAP.md` (finished phase marked done, new phase scoped), `AGENT.md` (current state, in progress), `AGENTS.md` and this file (current state, layout, new rules), an ADR for every architecture change (plus the ADR index), and the module's `docs/<module>/`, `CHANGELOG.md`, `HANDOFF.md` and the `HANDOFF-<milestone>-<component>.md` scratchpad. Update them again when the phase finishes. Full checklist in `AGENTS.md`.
 
 `HANDOFF.md` is the fast-moving complement to `AGENT.md`: where things stand right now, what was decided mid-implementation, and what is unverified. Read it after `AGENT.md`.
 

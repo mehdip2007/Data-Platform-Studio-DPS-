@@ -137,6 +137,42 @@ A project that validates cleanly but produces no artifacts - no installed plugin
 any of its technologies - is also a `422`, carrying `problems`. An empty `200` would look like
 success.
 
+## Technologies
+
+Read-only and stateless, like the operations. What is installed on *this server*, seen through the
+core's `TechnologyCatalog` and `SettingsSchemaResolver` ports - never a plugin manifest
+([ADR-0017](../architecture/ADR/ADR-0017-technology-catalog-over-http.md)). The set is fixed when
+the server starts.
+
+### `GET /v1/technologies`
+
+```json
+{
+  "technologies": [
+    { "technology": "dbt", "category": "transformation", "profile": null, "has_settings_schema": true },
+    { "technology": "postgres", "category": "storage", "profile": "oltp", "has_settings_schema": true }
+  ]
+}
+```
+
+Sorted by name. An empty list when no plugins are installed - "nothing installed" is an answer.
+
+### `GET /v1/technologies/{technology}`
+
+```json
+{
+  "technology": "postgres",
+  "category": "storage",
+  "profile": "oltp",
+  "settings_schema": { "type": "object", "properties": { "max_connections": { "type": "integer" } } }
+}
+```
+
+`settings_schema` is the plugin's JSON Schema as shipped, or `null` when the plugin declares none.
+It is for rendering a form; validating settings is still `/v1/validate`'s job (`settings.schema`).
+
+`404 unknown_technology` when nothing provides it, with `detail.available` listing what does.
+
 ## Projects
 
 ### `POST /v1/projects`
@@ -238,14 +274,18 @@ error's structured attributes, so a client can branch on data rather than parse 
 ## `dps serve`
 
 ```bash
-uv run dps serve [--host HOST] [--port PORT] [--reload]
+uv run dps serve [--host HOST] [--port PORT] [--reload] [--frontend DIR]
 ```
 
 | Flag | Default | |
 |---|---|---|
 | `--host` | `127.0.0.1` | **Loopback.** Nothing is authenticated; see [limitations](limitations.md). |
 | `--port` | `8000` | |
-| `--reload` | off | Development only. |
+| `--reload` | off | Development only. Refused together with `--frontend`. |
+| `--frontend` | `$DPS_FRONTEND_DIR`, else off | Serve the built Wizard (`make frontend-build` output) from the same origin. Must contain `index.html`. See [ADR-0018](../architecture/ADR/ADR-0018-serving-the-built-wizard.md). |
+
+With `--frontend`, `/v1/...` is still the API (an unknown `/v1` path is a JSON 404), and every other
+path is a file from the bundle or, failing that, `index.html` so the Wizard's routes deep-link.
 
 Needs `$DPS_DATABASE_URL` or `--database-url`, like every other command that touches the store. It
 exits `1` with an explanation rather than starting a server whose every persistence route would
@@ -262,7 +302,7 @@ from dps.api import create_app
 
 | Name | |
 |---|---|
-| `create_app(*, repository=None, registry=None)` | The app factory. Both arguments are the test seam. |
+| `create_app(*, repository=None, registry=None, frontend_dir=None)` | The app factory. `repository` and `registry` are the test seam; `frontend_dir` serves a built Wizard (ADR-0018). |
 
 ```python
 from fastapi.testclient import TestClient

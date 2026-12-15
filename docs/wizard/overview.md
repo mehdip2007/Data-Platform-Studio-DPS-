@@ -17,7 +17,15 @@ committing it to an append-only version history.
 
 ## Starting it up
 
-The Wizard runs against a local API server. Two terminals:
+To use it, one process (ADR-0018):
+
+```bash
+export DPS_DATABASE_URL=postgresql+asyncpg://localhost/dps
+make serve        # builds frontend/dist, then: dps serve --frontend frontend/dist
+# open http://127.0.0.1:8000/
+```
+
+To work on it, two terminals, so Vite's hot reload applies:
 
 ```bash
 # Terminal 1: the API
@@ -52,6 +60,11 @@ Project Meta  →  Components  →  Connections  →  Environments  →  Review
 
 Each step edits one slice of the project document. The Review step assembles it and is where the
 rest of the loop happens.
+
+The draft is **validated as it changes** - a short pause after the last edit, then one request -
+and an issue count follows the user through every step, so the teaching loop is not confined to the
+last page. The Components step offers the technologies installed on the server and renders each
+one's **settings form from its plugin's schema** (ADR-0017).
 
 **Validate** POSTs the draft to `/v1/validate` and renders the issues — each as four separate
 fields (rule, severity, message, remedy), because teaching is a product function and the user is
