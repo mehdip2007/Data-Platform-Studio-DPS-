@@ -58,3 +58,18 @@ projectStore -> component.id = "warehouse"
              -> metadata.canvas.positions.db moved to .warehouse
 Node keyed by index: not remounted, keeps focus and position
 ```
+
+## Accepting a suggested fix (shared with the Review step)
+
+```
+User tabs to a suggestion's Accept button
+SuggestionList -> onHighlight(["ingest", "db"])
+CanvasView     -> spotlight = {ingest, db}; those nodes show "in selected fix"
+User presses Enter
+useAcceptSuggestion -> POST /v1/recommend/apply { project, suggestion_id }   (the change is made in Python - ADR-0015)
+                   -> projectStore.loadDocument(derived)
+projectStore    -> onReplace(before, derived)
+CanvasView      -> carrySelection: the selected component is found again by id
+useAcceptSuggestion -> POST /v1/validate (derived)  -> the issue visibly goes
+                   -> POST /v1/recommend (derived)  -> every old id is stale, so re-suggest
+```

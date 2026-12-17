@@ -6,9 +6,9 @@
 Users design a data architecture (YAML, a guided Wizard, later a Canvas); DPS validates it, suggests
 fixes, and generates runnable artifacts (Docker Compose today).
 
-**Current state:** M0–M7 complete (M7 increment 3 in PR #9). **M8 (Canvas) increment 1 is
-built** on branch `m8-canvas`: a `/canvas` React Flow view over the same draft as the Wizard,
-positions in `metadata.canvas` (ADR-0019, ADR-0020). M9–M11 are planned, not started.
+**Current state:** M0–M8 complete (M7 increment 3 in PR #9; M8 in PR #10 and the `m8-increment-2`
+branch, both stacked on PR #9). **M9 (deployment) is next** and starts with its ADRs and
+`docs/deployment/`. M9–M11 are planned, not started.
 `ROADMAP.md` is the authority on milestone status; `AGENT.md` on current state.
 
 ## Standing rule: documents before the next phase
@@ -90,6 +90,11 @@ Dependencies point **inward**. Settled rules (do not violate without a new ADR):
 13. Canvas positions live in `metadata.canvas`; the core never reads them. (ADR-0019)
 14. Canvas and Wizard share one `projectStore`; React Flow is controlled from it, and every pointer
     action has a keyboard path. (ADR-0020)
+15. UI the Wizard and Canvas both need is one shared component over the shared stores, never two
+    implementations. (ADR-0020)
+16. `projectStore.loadDocument` is the only wholesale replacement of the draft and announces it
+    (`onReplace`); an ordinary edit also yields a new object, so a replacement cannot be detected
+    from the outside.
 
 ## Coding conventions
 
@@ -110,6 +115,8 @@ Dependencies point **inward**. Settled rules (do not violate without a new ADR):
 - Zustand selectors that return a new array/object need `useShallow`, or React loops forever.
 - React Flow needs `ResizeObserver`/`DOMMatrixReadOnly` in jsdom (stubbed in `tests/setup.ts`); test
   the store and roles, not pixel positions.
+- `vi.restoreAllMocks()` does not reset Zustand stores: a store left with an `error` by one test
+  renders a `role="alert"` in the next. Clear every store in `beforeEach`.
 - Several files under `docs/architecture/` are stubs; ADRs and `docs/<module>/` are the real docs.
 - `.gitignore` ignores Git internals at the root (`/HEAD`, `/refs/`, …) — do not un-ignore.
 - `AGENT copy.md` at root is a stray duplicate — ignore it.

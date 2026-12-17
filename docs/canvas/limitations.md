@@ -2,11 +2,6 @@
 
 What increment 1 deliberately does not do, and why.
 
-## Suggestions, generation and saving are on the Wizard
-
-The Canvas edits and validates. Accepting a suggestion, previewing artifacts and saving are on the
-Wizard's Review step. The draft is shared, so this is a view switch, not lost work. Bringing them
-onto the Canvas is UI work over existing endpoints ([future-work](future-work.md)).
 
 ## Layout is simple
 

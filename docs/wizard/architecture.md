@@ -62,14 +62,16 @@ src/state/
 ├── generationStore.ts     the rendered artifacts
 ├── persistenceStore.ts    saved versions, and the project list
 ├── technologyStore.ts     installed technologies and their settings schemas (increment 3)
-└── useAutoValidate.ts     validate-on-edit: debounce, latest-request-wins (increment 3)
+├── useAutoValidate.ts     validate-on-edit: debounce, latest-request-wins (increment 3)
+└── useAcceptSuggestion.ts the accept loop: apply on the server, re-validate, re-suggest
 ```
 
 `technologyStore` holds what the *server* has installed, fetched once and cached per technology. It
 never touches the draft. The settings schema it holds is used to render `SettingsForm`; nothing in
 the frontend validates against it (ADR-0017).
 
-`useAutoValidate` is mounted once, in `WizardLayout`. On every new draft object it clears the
+`useAutoValidate` is mounted once, in `AppLayout` - the chrome the Wizard and the Canvas share - so
+it runs whichever view or step is showing. On every new draft object it clears the
 suggestion and generation stores (both describe the previous draft) and restarts a debounce timer.
 `validationStore.validate` tags each request with a sequence number and drops any response that is
 not the newest, so a slow answer can never overwrite a fresher one.
@@ -77,6 +79,22 @@ not the newest, so a slow answer can never overwrite a fresher one.
 The last three arrived with increment 2 and follow the same rule as the first two: each holds one
 answer the API gave about the draft, none of them holds the draft. Only `projectStore` does, and it
 is the only one a step writes to directly.
+
+## The Review step's jobs are shared components
+
+Suggesting fixes, generating and saving are needed by both the Wizard and the Canvas, so each is
+one component over the shared stores rather than one implementation per view (ADR-0020):
+
+```
+src/components/
+├── SuggestedFixes.tsx    SuggestFixesButton + SuggestedFixesResults, or SuggestedFixes (both)
+├── GenerationPanel.tsx   GenerateButton + GenerationResults, or GenerationPanel (both)
+└── SavePanel.tsx         SaveButton + SaveResults, or SavePanel (both)
+```
+
+Each splits into an action and its results because the Review step keeps its four buttons in one
+row and lays the results out below, while the Canvas stacks each whole section in its side panel.
+`useAcceptSuggestion` holds the one accept sequence, so both views run exactly the same steps.
 
 `recommendationStore.accept(id)` is the one that would be tempting to get wrong. It does **not**
 mutate the draft itself — it posts the draft and the id to `/v1/recommend/apply`, receives a

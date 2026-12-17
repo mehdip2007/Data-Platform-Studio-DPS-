@@ -10,6 +10,9 @@ import { CanvasView } from "../../src/canvas/CanvasView";
 import { useProjectStore } from "../../src/state/projectStore";
 import { useValidationStore } from "../../src/state/validationStore";
 import { useTechnologyStore } from "../../src/state/technologyStore";
+import { usePersistenceStore } from "../../src/state/persistenceStore";
+import { useGenerationStore } from "../../src/state/generationStore";
+import { useRecommendationStore } from "../../src/state/recommendationStore";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -45,6 +48,9 @@ beforeEach(() => {
   useProjectStore.getState().reset();
   useValidationStore.getState().clear();
   useTechnologyStore.getState().reset();
+  usePersistenceStore.getState().clear();
+  useGenerationStore.getState().clear();
+  useRecommendationStore.getState().clear();
 });
 
 describe("CanvasView", () => {
@@ -207,5 +213,259 @@ describe("CanvasView", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Remove component" }));
     expect(useProjectStore.getState().project.components.map((c) => c.id)).toEqual(["ingest"]);
+  });
+});
+
+describe("CanvasView - fixes, generate, save (shared with the Review step)", () => {
+  const SUGGESTIONS = {
+    project: "analytics",
+    summary: "1 suggestion",
+    suggestions: [
+      { id: "s1", rule: "connection.missing", summary: "Connect ingest to db", components: ["db", "ingest"] },
+    ],
+    rejected: [],
+  };
+  const CLEAN = { project: "analytics", valid: true, summary: "no issues", issues: [] };
+  const ARTIFACTS = { project: "analytics", artifacts: { "docker-compose.yml": "services: {}" }, problems: [] };
+
+  /** The full loop: suggest, apply (deriving a document), validate, generate. */
+  function loopFetch(derived?: unknown) {
+    globalThis.fetch = vi.fn((url: string) => {
+      if (url === "/v1/technologies") return Promise.resolve(json({ technologies: [] }));
+      if (url === "/v1/recommend") return Promise.resolve(json(SUGGESTIONS));
+      if (url === "/v1/recommend/apply") {
+        return Promise.resolve(json({ project: derived ?? useProjectStore.getState().project }));
+      }
+      if (url === "/v1/validate") return Promise.resolve(json(CLEAN));
+      if (url === "/v1/generate") return Promise.resolve(json(ARTIFACTS));
+      return Promise.resolve(json({ error: "not_found", message: url, detail: {} }, 404));
+    }) as unknown as typeof fetch;
+  }
+
+  async function selectIngest() {
+    act(() => node(/^ingest:/).focus());
+    await userEvent.keyboard("{Enter}");
+  }
+
+  it("offers the three actions in the panel, gated on a name and on errors", async () => {
+    useProjectStore.getState().setMeta({ name: "" });
+    renderCanvas();
+    const panel = screen.getByRole("complementary", { name: "Selection" });
+    for (const name of ["Suggest fixes", "Generate", "Save version"]) {
+      expect(within(panel).getByRole("button", { name })).toBeDisabled();
+    }
+
+    act(() => useProjectStore.getState().setMeta({ name: "analytics" }));
+    act(() =>
+      useValidationStore.setState({
+        report: {
+          project: "analytics",
+          valid: false,
+          summary: "1 error",
+          issues: [{ rule: "r", severity: "error", message: "m", remedy: "", components: [], path: "" }],
+        },
+      }),
+    );
+    expect(within(panel).getByRole("button", { name: "Suggest fixes" })).toBeEnabled();
+    expect(within(panel).getByRole("button", { name: "Generate" })).toBeDisabled();
+    expect(within(panel).getByRole("button", { name: "Save version" })).toBeEnabled();
+    expect(within(panel).getByText(/Generate is disabled while there are errors/)).toBeInTheDocument();
+  });
+
+  it("a suggestion marks the nodes it would change while its Accept has focus", async () => {
+    seed();
+    loopFetch();
+    renderCanvas();
+    await userEvent.click(screen.getByRole("button", { name: "Suggest fixes" }));
+
+    const accept = await screen.findByRole("button", { name: "Accept: Connect ingest to db" });
+    expect(node(/^db: postgres, storage, no issues$/)).toBeInTheDocument();
+    expect(screen.queryByText("in selected fix")).toBeNull();
+
+    act(() => accept.focus());
+    expect(within(node(/^db:/)).getByText("in selected fix")).toBeInTheDocument();
+    expect(node(/^db: .*in the selected fix$/)).toBeInTheDocument();
+    expect(within(node(/^ingest:/)).getByText("in selected fix")).toBeInTheDocument();
+
+    act(() => accept.blur());
+    expect(screen.queryByText("in selected fix")).toBeNull();
+  });
+
+  it("accepting a fix replaces the draft, re-validates and re-suggests", async () => {
+    seed();
+    loopFetch();
+    renderCanvas();
+    await userEvent.click(screen.getByRole("button", { name: "Suggest fixes" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Accept: Connect ingest to db" }));
+
+    await waitFor(() => expect(useValidationStore.getState().report?.valid).toBe(true));
+    const urls = (globalThis.fetch as unknown as { mock: { calls: [string][] } }).mock.calls.map((c) => c[0]);
+    expect(urls.slice(-3)).toEqual(["/v1/recommend/apply", "/v1/validate", "/v1/recommend"]);
+  });
+
+  it("keeps the selection on the same component when an accept shifts the indices", async () => {
+    seed();
+    const shifted = {
+      ...useProjectStore.getState().project,
+      components: [
+        { id: "new", technology: "airflow", category: "scheduling" },
+        ...useProjectStore.getState().project.components,
+      ],
+    };
+    loopFetch(shifted);
+    renderCanvas();
+    await selectIngest();
+    expect(screen.getByRole("heading", { name: "Component ingest" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Suggest fixes" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Accept: Connect ingest to db" }));
+
+    await waitFor(() => expect(useProjectStore.getState().project.components).toHaveLength(3));
+    // Still "ingest" - which is now index 2, not 0.
+    expect(screen.getByRole("heading", { name: "Component ingest" })).toBeInTheDocument();
+  });
+
+  it("drops the selection when the accepted fix removed the selected component", async () => {
+    seed();
+    const withoutIngest = {
+      ...useProjectStore.getState().project,
+      components: useProjectStore.getState().project.components.filter((c) => c.id !== "ingest"),
+      connections: [],
+    };
+    loopFetch(withoutIngest);
+    renderCanvas();
+    await selectIngest();
+
+    await userEvent.click(screen.getByRole("button", { name: "Suggest fixes" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Accept: Connect ingest to db" }));
+
+    await waitFor(() => expect(screen.getByText(/Select a component or connection/)).toBeInTheDocument());
+  });
+
+  it("Generate previews the artifacts in the panel", async () => {
+    seed();
+    loopFetch();
+    renderCanvas();
+    await userEvent.click(screen.getByRole("button", { name: "Generate" }));
+    // The heading's accessible name includes the Download link.
+    expect(
+      await screen.findByRole("heading", { name: /^docker-compose.yml/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute(
+      "download",
+      "docker-compose.yml",
+    );
+  });
+
+  it("Save version reports both version numbers", async () => {
+    seed();
+    globalThis.fetch = vi.fn((url: string) => {
+      if (url === "/v1/technologies") return Promise.resolve(json({ technologies: [] }));
+      return Promise.resolve(
+        json(
+          {
+            name: "analytics",
+            version_number: 3,
+            version: "0.1.0",
+            schema_version: 1,
+            created_at: "2026-12-17T00:00:00Z",
+          },
+          201,
+        ),
+      );
+    }) as unknown as typeof fetch;
+    renderCanvas();
+    await userEvent.click(screen.getByRole("button", { name: "Save version" }));
+    expect(await screen.findByText(/as version #3/)).toBeInTheDocument();
+    expect(usePersistenceStore.getState().lastSaved?.version_number).toBe(3);
+  });
+});
+
+describe("CanvasView - failures and recovery in the shared panels", () => {
+  const CONFLICT = {
+    error: "version_conflict",
+    message: "Someone else saved a newer version.",
+    detail: { name: "analytics", expected: 2, actual: 5 },
+  };
+
+  function failing(overrides: Record<string, () => Response> = {}) {
+    const handlers: Record<string, () => Response> = {
+      "/v1/technologies": () => json({ technologies: [] }),
+      ...overrides,
+    };
+    globalThis.fetch = vi.fn((url: string) => {
+      const handler = handlers[url];
+      return Promise.resolve(handler ? handler() : json({ error: "not_found", message: "no route " + url, detail: {} }, 404));
+    }) as unknown as typeof fetch;
+  }
+
+  it("a failed suggest is reported in the panel, not swallowed", async () => {
+    seed();
+    failing({ "/v1/recommend": () => json({ error: "boom", message: "recommender fell over", detail: {} }, 500) });
+    renderCanvas();
+    const panel = screen.getByRole("complementary", { name: "Selection" });
+
+    await userEvent.click(within(panel).getByRole("button", { name: "Suggest fixes" }));
+
+    expect(await within(panel).findByRole("alert")).toHaveTextContent(/recommender fell over/);
+  });
+
+  it("a failed generate is reported, and the refusal is explained", async () => {
+    seed();
+    failing({ "/v1/generate": () => json({ error: "boom", message: "renderer fell over", detail: {} }, 500) });
+    renderCanvas();
+    const panel = screen.getByRole("complementary", { name: "Selection" });
+
+    await userEvent.click(within(panel).getByRole("button", { name: "Generate" }));
+    expect(await within(panel).findByRole("alert")).toHaveTextContent(/renderer fell over/);
+
+    // The other kind of failure: a 422 the client turns into a refusal.
+    globalThis.fetch = vi.fn((url: string) =>
+      Promise.resolve(
+        url === "/v1/technologies"
+          ? json({ technologies: [] })
+          : json(
+              { error: "nothing_generated", message: "No plugin had a template.", detail: {} },
+              422,
+            ),
+      ),
+    ) as unknown as typeof fetch;
+    useGenerationStore.getState().clear();
+    await userEvent.click(within(panel).getByRole("button", { name: "Generate" }));
+    expect(await within(panel).findByText("Nothing generated — no plugin had a template.")).toBeInTheDocument();
+  });
+
+  it("a save conflict explains itself and loads the newer version", async () => {
+    seed();
+    failing({ "/v1/projects": () => json(CONFLICT, 409) });
+    renderCanvas();
+    const panel = screen.getByRole("complementary", { name: "Selection" });
+
+    await userEvent.click(within(panel).getByRole("button", { name: "Save version" }));
+    const alert = await within(panel).findByRole("alert");
+    expect(alert).toHaveTextContent(/at version #5, and you were editing #2/);
+    expect(within(alert).getByRole("button", { name: "Load version #5" })).toBeInTheDocument();
+
+    const newer = { ...useProjectStore.getState().project, version: "9.9.9" };
+    globalThis.fetch = vi.fn((url: string) => {
+      if (url.includes("/versions")) {
+        return Promise.resolve(
+          json({
+            name: "analytics",
+            version_number: 5,
+            version: "9.9.9",
+            schema_version: 1,
+            created_at: "2026-12-17T00:00:00Z",
+            project: newer,
+          }),
+        );
+      }
+      return Promise.resolve(json({ error: "not_found", message: url, detail: {} }, 404));
+    }) as unknown as typeof fetch;
+
+    await userEvent.click(within(alert).getByRole("button", { name: "Load version #5" }));
+
+    await waitFor(() => expect(useProjectStore.getState().project.version).toBe("9.9.9"));
+    expect(usePersistenceStore.getState().conflict).toBeNull();
   });
 });

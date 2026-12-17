@@ -26,6 +26,8 @@ export type Selection =
 export interface ComponentNodeData extends Record<string, unknown> {
   component: Component;
   issues: Issue[];
+  /** True when a suggestion the user is looking at would change this component. */
+  spotlighted: boolean;
 }
 
 export type ComponentNode = Node<ComponentNodeData, "component">;
@@ -61,12 +63,20 @@ function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
-/** How a node announces itself: who it is, what it is, and whether anything is wrong. */
-export function describeComponent(component: Component, issues: Issue[]): string {
+/**
+ * How a node announces itself: who it is, what it is, whether anything is wrong,
+ * and whether the suggestion the user is looking at would change it.
+ */
+export function describeComponent(
+  component: Component,
+  issues: Issue[],
+  spotlighted = false,
+): string {
   const name = component.id || "unnamed component";
   const technology = component.technology || "no technology";
   const problems = issues.length === 0 ? "no issues" : plural(issues.length, "issue");
-  return `${name}: ${technology}, ${component.category}, ${problems}`;
+  const fix = spotlighted ? ", in the selected fix" : "";
+  return `${name}: ${technology}, ${component.category}, ${problems}${fix}`;
 }
 
 /** How an edge announces itself. */
@@ -74,24 +84,30 @@ export function describeConnection(connection: Connection): string {
   return `${connection.source || "?"} ${connection.role || "(no role)"} ${connection.target || "?"}`;
 }
 
+/**
+ * `highlighted` is the set of component ids a focused suggestion would change -
+ * the Canvas's way of pointing at "these nodes" without selecting them.
+ */
 export function toNodes(
   project: ProjectDocument,
   report: ValidateResult | null,
   selection: Selection,
   dragging: Positions = {},
+  highlighted: ReadonlySet<string> = new Set(),
 ): ComponentNode[] {
   const stored = readPositions(project);
   return project.components.map((component, index) => {
     const id = nodeId(index);
     const issues = issuesFor(report, component.id);
     const position: Position = dragging[id] ?? positionOf(project, index, stored);
+    const spotlighted = highlighted.has(component.id);
     return {
       id,
       type: "component",
       position,
-      data: { component, issues },
+      data: { component, issues, spotlighted },
       selected: selection?.kind === "component" && selection.index === index,
-      ariaLabel: describeComponent(component, issues),
+      ariaLabel: describeComponent(component, issues, spotlighted),
     };
   });
 }
@@ -119,6 +135,28 @@ export function toEdges(project: ProjectDocument, selection: Selection): Connect
     });
   });
   return edges;
+}
+
+/**
+ * Carry a selection across a document that was replaced wholesale - an accepted
+ * fix, a loaded version. Selection is by index, and an accept can insert or
+ * remove components, so the index alone would now mean a different component.
+ * The component *id* is what the user had selected; find where it went.
+ */
+export function carrySelection(selection: Selection, before: ProjectDocument, after: ProjectDocument): Selection {
+  if (selection === null) return null;
+  if (selection.kind === "connection") {
+    const was = before.connections?.[selection.index];
+    if (!was) return null;
+    const index = (after.connections ?? []).findIndex(
+      (c) => c.source === was.source && c.target === was.target && c.role === was.role,
+    );
+    return index === -1 ? null : { kind: "connection", index };
+  }
+  const id = before.components[selection.index]?.id;
+  if (id === undefined) return null;
+  const index = after.components.findIndex((c) => c.id === id);
+  return index === -1 ? null : { kind: "component", index };
 }
 
 /**

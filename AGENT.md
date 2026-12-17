@@ -12,8 +12,8 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M8 - Canvas, increment 1 built (view and structural edits; ADR-0019, ADR-0020); increment 2 next |
-| **Last completed** | M7 - the Wizard (increment 3: validate on edit, schema-driven settings, `dps serve --frontend`) |
+| **Current phase** | M9 - deployment (planned: ADRs and `docs/deployment/` come first) |
+| **Last completed** | M8 - the Canvas (React Flow over the shared draft; ADR-0019, ADR-0020) |
 | **Known technical debt** | None |
 
 ### Completed modules
@@ -83,7 +83,7 @@ updated at the end of every milestone and is the fastest way to recover context.
 
 ### Not yet built
 
-The rest of the Canvas (M8 increment 1 is in progress: view and structural edits only), deployment (M9), the AI copilot itself (M10, behind the `Advisor` port M4 already
+Deployment (M9), the AI copilot itself (M10, behind the `Advisor` port M4 already
 declares), reverse engineering (M11), and authentication. The Wizard (M7) is complete.
 
 Do not tell a user that any of these exists, and do not build against a milestone that has not
@@ -244,6 +244,22 @@ A task is done when `make check` passes **and** the documentation obligations ar
 See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-documentation-strategy.md).
 
 ---
+
+## Done: M8 increment 2 - suggestions, generate and save on the Canvas
+
+Scope in `ROADMAP.md`; scratchpad `HANDOFF-m8-increment-2.md`. The Review step's suggestions,
+generation and save UI became shared components the Canvas side panel also renders. No new ADR:
+no endpoint, port, package or format changes, and ADR-0020 already settled that suggestions are
+applied by the server. With it, M8 is done.
+
+1. **One implementation per job, however many views need it.** `SuggestedFixes`,
+   `GenerationPanel` and `SavePanel` each split into an action and its results, so the Review step
+   keeps its button row and the Canvas stacks whole sections - from the same code.
+2. **The accept sequence is a hook** (`useAcceptSuggestion`), so the Wizard and the Canvas run
+   exactly the same apply → re-validate → re-suggest.
+3. **`loadDocument` announces wholesale replacements** (`onReplace`); the Canvas carries its
+   selection by component id. An ordinary edit gives a new object too (Immer), so this cannot be
+   inferred from the outside.
 
 ## Done: M8 increment 1 - the Canvas, view and structural edits
 

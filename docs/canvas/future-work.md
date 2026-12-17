@@ -1,11 +1,15 @@
 # Canvas - Future Work
 
-## Increment 2 candidates
+## Done in increment 2
 
-- **Suggestions on the graph.** Highlight the components a suggestion touches; accept from the side
-  panel through `POST /v1/recommend/apply` (ADR-0015). No local application.
-- **Generate and save from the Canvas**, reusing `generationStore` and `persistenceStore` and the
-  components the Review step already has (`ArtifactPreview`, `VersionHistory`).
+- **Suggestions on the graph.** A suggestion names the components it touches; its nodes are
+  highlighted, and it is accepted from the side panel through `POST /v1/recommend/apply`
+  (ADR-0015). No local application.
+- **Generate and save from the Canvas**, over `generationStore` and `persistenceStore`, through
+  components shared with the Wizard's Review step (`GenerationPanel`, `SavePanel`).
+
+## Next candidates
+
 - **Graph-aware auto-layout** (e.g. elkjs) as an explicit "tidy up" action that writes positions
   only when the user asks.
 

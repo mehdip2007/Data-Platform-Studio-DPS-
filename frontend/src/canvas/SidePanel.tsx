@@ -6,7 +6,12 @@
  * "Connect to...", and removed with a button. Its connections are listed as
  * buttons that select them - a path to an edge that does not depend on the edge
  * being drawn or hit. A selected connection's role, source and target are
- * selects. The selected component's issues are listed
+ * selects.
+ *
+ * Below that, the rest of the loop - suggested fixes, generate, save - is the
+ * components the Wizard's Review step renders (`SuggestedFixes`,
+ * `GenerationPanel`, `SavePanel`). Focusing a suggestion's Accept button tells
+ * the graph which components that fix would change, so their nodes are marked. The selected component's issues are listed
  * with their remedies.
  *
  * Every edit is a `projectStore` action, exactly like the Wizard's form. The
@@ -22,6 +27,9 @@ import { IssueList } from "../components/IssueList";
 import { SelectField } from "../components/Field";
 import { CONNECTION_ROLES } from "../api/model";
 import { connectionRefusal, describeConnection, issuesFor, type Selection } from "./graph";
+import { SuggestedFixes } from "../components/SuggestedFixes";
+import { GenerationPanel } from "../components/GenerationPanel";
+import { SavePanel } from "../components/SavePanel";
 
 /** The role a new connection gets: the least specific one (ADR-0020). */
 export const DEFAULT_ROLE = "depends-on";
@@ -29,9 +37,11 @@ export const DEFAULT_ROLE = "depends-on";
 interface SidePanelProps {
   selection: Selection;
   onSelect: (selection: Selection) => void;
+  /** The graph marks the nodes of the fix being looked at (see `SuggestionList.onHighlight`). */
+  onHighlight?: (componentIds: readonly string[] | null) => void;
 }
 
-export function SidePanel({ selection, onSelect }: SidePanelProps) {
+export function SidePanel({ selection, onSelect, onHighlight }: SidePanelProps) {
   const addComponent = useProjectStore((s) => s.addComponent);
   const count = useProjectStore((s) => s.project.components.length);
 
@@ -58,6 +68,15 @@ export function SidePanel({ selection, onSelect }: SidePanelProps) {
           it.
         </p>
       )}
+
+      <h3>Fixes</h3>
+      <SuggestedFixes onHighlight={onHighlight} />
+
+      <h3>Generate</h3>
+      <GenerationPanel />
+
+      <h3>Save</h3>
+      <SavePanel />
     </aside>
   );
 }
@@ -69,6 +88,7 @@ function ComponentPanel({ index, onSelect }: { index: number; onSelect: (s: Sele
 
   if (!component) return null;
   const issues = issuesFor(report, component.id);
+  const hasIssues = issues.some((issue) => issue.severity === "error");
 
   return (
     <section className="canvas__section" aria-labelledby={`canvas-component-${index}`}>
@@ -79,8 +99,18 @@ function ComponentPanel({ index, onSelect }: { index: number; onSelect: (s: Sele
       <h4>Issues</h4>
       {report === null ? (
         <p className="canvas__hint">Not validated yet.</p>
+      ) : issues.length === 0 ? (
+        <p className="canvas__hint">No issues name this component.</p>
       ) : (
-        <IssueList issues={issues} />
+        <>
+          <IssueList issues={issues} />
+          {hasIssues ? (
+            <p className="canvas__hint">
+              Ask for fixes under <strong>Fixes</strong> below; the ones that change this component
+              are marked “in selected fix”.
+            </p>
+          ) : null}
+        </>
       )}
       <button
         type="button"

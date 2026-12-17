@@ -7,10 +7,23 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 Milestones **M2 - Plugin SDK**, **M3 - Validation**, **M4 - Recommendation**,
-**M5 - Artifact Generator**, and **M6 - Backend** (persistence + HTTP API). **M7 - Wizard**
-is in progress.
+**M5 - Artifact Generator**, **M6 - Backend** (persistence + HTTP API), **M7 - Wizard** and
+**M8 - Canvas**.
 
 ### Added
+
+**Canvas, increment 2 - suggestions, generate and save** (`frontend/`, M8)
+
+- **Fixes, Generate and Save on the Canvas** - the Review step's three jobs, as components both
+  views render (`SuggestedFixes`, `GenerationPanel`, `SavePanel`), so there is one implementation of
+  each. The Review step's behaviour and tests are unchanged.
+- **`useAcceptSuggestion`** - the accept sequence (apply on the server, re-validate, re-suggest) as
+  one hook (ADR-0015).
+- Focusing a suggestion's Accept button marks the nodes that fix would change, on the node and in
+  its accessible name.
+- After an accepted fix or a loaded version the Canvas keeps the selection on the same component,
+  even when indices shift; a selection whose component is gone is cleared.
+- 258 frontend tests, 873 Python tests. M8 is complete.
 
 **Canvas, increment 1 - view and structural edits** (`frontend/`, M8)
 

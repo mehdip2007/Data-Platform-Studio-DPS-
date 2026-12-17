@@ -17,7 +17,7 @@
  * validate-on-edit debounce on every frame.
  */
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Background,
   Controls,
@@ -32,6 +32,7 @@ import { useValidationStore } from "../state/validationStore";
 import { ComponentNode } from "./ComponentNode";
 import { SidePanel, DEFAULT_ROLE } from "./SidePanel";
 import {
+  carrySelection,
   connectionRefusal,
   indexOfEdge,
   indexOfNode,
@@ -42,6 +43,31 @@ import {
   type Selection,
 } from "./graph";
 import type { Positions } from "./layout";
+
+/**
+ * When `projectStore` swaps the draft (`loadDocument`), map the selection onto
+ * the new document - see `carrySelection`.
+ *
+ * The swap is announced outside React, where only the latest rendered
+ * `selection` is reachable, so it is mirrored into a ref. The subscription is
+ * made once.
+ */
+function useCarrySelection(
+  selection: Selection,
+  setSelection: (next: Selection) => void,
+): void {
+  const current = useRef<Selection>(selection);
+  useEffect(() => {
+    current.current = selection;
+  }, [selection]);
+  useEffect(
+    () =>
+      useProjectStore.getState().onReplace((before, after) => {
+        setSelection(carrySelection(current.current, before, after));
+      }),
+    [setSelection],
+  );
+}
 
 const NODE_TYPES = { component: ComponentNode };
 const DELETE_KEYS = ["Backspace", "Delete"];
@@ -57,9 +83,15 @@ export function CanvasView() {
   const [selection, setSelection] = useState<Selection>(null);
   const [dragging, setDragging] = useState<Positions>({});
   const [notice, setNotice] = useState<string | null>(null);
+  const [spotlight, setSpotlight] = useState<ReadonlySet<string>>(new Set());
 
-  const nodes = toNodes(project, report, selection, dragging);
+  const nodes = toNodes(project, report, selection, dragging, spotlight);
   const edges = toEdges(project, selection);
+
+  // The draft can be replaced wholesale - an accepted fix, a loaded version -
+  // and an accept can insert or remove components. Keep pointing at the component
+  // the user had selected, by id rather than by index.
+  useCarrySelection(selection, setSelection);
 
   const onNodesChange = useCallback(
     (changes: NodeChange<ComponentNodeType>[]) => {
@@ -179,7 +211,11 @@ export function CanvasView() {
           {notice ?? ""}
         </p>
       </div>
-      <SidePanel selection={selection} onSelect={setSelection} />
+      <SidePanel
+        selection={selection}
+        onSelect={setSelection}
+        onHighlight={(ids) => setSpotlight(new Set(ids ?? []))}
+      />
     </main>
   );
 }

@@ -12,7 +12,8 @@ frontend/src/
     graph.ts                   pure: draft -> nodes/edges, accessible names, connection refusals
     layout.ts                  pure: read/write metadata.canvas, default category-column layout
     ComponentNode.tsx          the custom node: id, technology, category, issue count
-    SidePanel.tsx              add component, edit selected component/connection, connect-to
+    SidePanel.tsx              add component, edit selected component/connection, connect-to;
+                               then Fixes, Generate and Save - the Review step's shared components
   components/ComponentFields.tsx   the component form, shared by the Wizard step and the panel
   components/TechnologyNotice.tsx  "no plugins installed" / "listing failed"
   state/projectStore.ts        + setPosition; id changes and removals carry connections/positions
@@ -37,6 +38,11 @@ The Canvas is a route in the one `frontend/` app (ADR-0020). It adds no store. I
   validation rules: the core refuses to *construct* such a project, so the server would answer
   `422 invalid_document` instead of an issue. The Canvas does not create a document that cannot be
   a project, and says why in a live region.
+
+A suggestion the user is looking at marks the nodes it would change: `toNodes` takes the set of
+component ids in its `data.spotlighted`, the node shows "in selected fix", and the node's accessible
+name says so too. The set comes from `SuggestionList`'s `onHighlight`, which fires on the Accept
+button's focus and hover.
 
 `CanvasView` passes those to `<ReactFlow nodes edges>` and handles three callbacks:
 
@@ -78,6 +84,18 @@ See [ADR-0020](../architecture/ADR/ADR-0020-the-canvas.md). Nodes and edges are 
 accessible names; the side panel offers a non-pointer path for every structural edit - including
 reaching an edge, since a selected component lists its connections as buttons; issue counts are
 text. React Flow's `ariaLabelConfig` messages are left at their defaults.
+
+## The rest of the loop is shared with the Review step
+
+The side panel's **Fixes**, **Generate** and **Save** sections are `SuggestedFixes`, `GenerationPanel`
+and `SavePanel` - the components the Wizard's Review step renders, over the same stores. There is no
+Canvas-specific suggest, generate or save logic.
+
+A wholesale replacement of the draft (an accepted fix, a loaded version, a conflict resolved) can
+insert or remove components, so a selection held by index would point at a different component.
+`projectStore.loadDocument` announces every replacement through `onReplace(before, after)`, and
+`CanvasView` maps its selection with `carrySelection` - by component id, or by what a connection
+connects. A selection whose component is gone is cleared.
 
 ## The shared chrome
 
