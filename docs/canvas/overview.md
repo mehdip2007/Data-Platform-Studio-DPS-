@@ -27,9 +27,10 @@ Exactly as the Wizard ([Wizard overview](../wizard/overview.md)): `make serve` a
    component deletes its connections too.
 5. **Read the issues.** Validate-on-edit runs exactly as in the Wizard. Each node shows its issue
    count; the side panel lists the selected component's issues with their remedies.
-
-Suggestions, generation and saving are on the Wizard's Review step in increment 1. The draft is
-shared, so the user switches view, accepts a fix, and comes back.
+6. **Fix, generate, save.** The side panel's **Fixes** section asks for suggested fixes - the nodes
+   a suggestion touches are highlighted - and accepts them. **Generate** previews the artifacts;
+   **Save version** stores the draft, with version history and conflict handling. These are the
+   same components the Wizard's Review step shows, over the same draft.
 
 ## The rule that shapes everything
 

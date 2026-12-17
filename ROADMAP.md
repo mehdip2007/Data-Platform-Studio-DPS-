@@ -13,7 +13,7 @@ falls here before building something that depends on a milestone that has not ha
 | **M5** | Artifact Generator | ✅ Done (unreleased) | Docker Compose via Jinja2 templates; the TemplateProvider port |
 | **M6** | Backend | ✅ Done (unreleased) | Persistence and versioning; the FastAPI HTTP API |
 | **M7** | Wizard | ✅ Done (unreleased) | Guided UI for beginners |
-| **M8** | Canvas | ▶ In progress (increment 1 built) | React Flow canvas for experienced users |
+| **M8** | Canvas | ▶ In progress (increment 2) | React Flow canvas for experienced users |
 | **M9** | Deployment | Planned | Incremental, Docker-first deployment |
 | **M10** | AI Copilot | Planned | Conversational architecture design |
 | **M11** | Reverse Engineering | Planned | Reconstruct a project model from existing infrastructure |
@@ -376,9 +376,25 @@ three questions M8 had to answer before code are settled:
 - Built: 240 frontend tests (Canvas at 100% lines), 873 Python tests. React Flow is a lazy chunk;
   the Wizard's bundle is unchanged in size
 
-Deferred to a later increment: suggestions, generation and save/load on the Canvas (use the
-Wizard's Review step on the shared draft), graph-aware auto-layout, viewport persistence,
-environments on the graph.
+### Increment 2 - suggestions, generate and save on the Canvas (in progress)
+
+The Review step's three jobs come to the Canvas, and are shared rather than copied: its
+suggestions, generation and save UI become components both views render, over the same stores.
+
+- `useAcceptSuggestion` - the accept loop (apply → re-validate → re-suggest) as a hook, so both
+  views run exactly the same sequence
+- `SuggestedFixes`, `GenerationPanel`, `SavePanel` - components the Review step and the Canvas
+  side panel both render; the Review step keeps its layout and its tests
+- Canvas: a **Fixes** section (suggest for the whole project; a suggestion names the components it
+  touches and its nodes are highlighted), and **Generate / Save** with artifact preview, version
+  history and conflict handling
+- After an accept or a load the Canvas keeps the selection on the same component
+
+No new endpoint; ADR-0020 already records that Canvas suggestions go through
+`/v1/recommend/apply` and are never applied locally.
+
+Still deferred: graph-aware auto-layout ("tidy up"), viewport persistence, environments on the
+graph (`docs/canvas/future-work.md`).
 
 ## Deferred, with a reason
 

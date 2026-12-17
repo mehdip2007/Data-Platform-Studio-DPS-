@@ -9,8 +9,9 @@ Milestones **M1-M6 are complete and merged to `main`**. **M7 - the Wizard** incr
 (PR #7) and optimistic concurrency (PR #8, ADR-0016) are merged. **M7 increment 3** - the last one -
 is built on the `m7-increment-3` branch (both gates green); its scratchpad is
 `HANDOFF-m7-increment-3.md`. Once it merges, M7 is done.
-**M8 - the Canvas** increment 1 is built on `m8-canvas` (branched from `m7-increment-3`, so it
-stacks on PR #9; both gates green); its scratchpad is `HANDOFF-m8-canvas.md`.
+**M8 - the Canvas**: increment 1 is built on `m8-canvas` (PR #10, stacked on PR #9; scratchpad
+`HANDOFF-m8-canvas.md`); **increment 2 is in progress** on `m8-increment-2` (suggestions, generate
+and save on the Canvas; scratchpad `HANDOFF-m8-increment-2.md`).
 
 Eight Python distributions live in one uv workspace under the `dps` namespace package: `dps-core`,
 `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-generation`, `dps-backend`,
@@ -29,10 +30,10 @@ Eight Python distributions live in one uv workspace under the `dps` namespace pa
 ## Next steps
 
 1. Merge PR #9 (`m7-increment-3`). The living documents already say M7 is done.
-2. **M8 - Canvas increment 1**: built. Open its PR (base `m7-increment-3` until PR #9 merges, then
+2. **M8 - Canvas increment 1**: built, PR #10 (base `m7-increment-3` until PR #9 merges, then
    retarget to `main`).
-3. **M8 increment 2** (docs first): suggestions on the graph via `/v1/recommend/apply`, generate and
-   save from the Canvas, optional "tidy up" auto-layout. See `docs/canvas/future-work.md`.
+3. **M8 increment 2**: docs written; build it per `HANDOFF-m8-increment-2.md`, then PR. After it
+   merges, M8 is done.
 4. Cross-cutting, still deferred with reasons: typed project diffing (wanted by conflict
    resolution), health endpoint (wanted by M9), authentication (needs a user model ADR), PyPI
    publishing, plugin authoring guide.

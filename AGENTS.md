@@ -7,8 +7,9 @@ Users design a data architecture (YAML, a guided Wizard, later a Canvas); DPS va
 fixes, and generates runnable artifacts (Docker Compose today).
 
 **Current state:** M0–M7 complete (M7 increment 3 in PR #9). **M8 (Canvas) increment 1 is
-built** on branch `m8-canvas`: a `/canvas` React Flow view over the same draft as the Wizard,
-positions in `metadata.canvas` (ADR-0019, ADR-0020). M9–M11 are planned, not started.
+built** (PR #10, stacked on PR #9) and **increment 2 is in progress** on `m8-increment-2`:
+suggestions, generate and save on the Canvas, as components shared with the Review step. M9–M11
+are planned, not started.
 `ROADMAP.md` is the authority on milestone status; `AGENT.md` on current state.
 
 ## Standing rule: documents before the next phase
@@ -90,6 +91,8 @@ Dependencies point **inward**. Settled rules (do not violate without a new ADR):
 13. Canvas positions live in `metadata.canvas`; the core never reads them. (ADR-0019)
 14. Canvas and Wizard share one `projectStore`; React Flow is controlled from it, and every pointer
     action has a keyboard path. (ADR-0020)
+15. UI the Wizard and Canvas both need is one shared component over the shared stores, never two
+    implementations. (ADR-0020)
 
 ## Coding conventions
 

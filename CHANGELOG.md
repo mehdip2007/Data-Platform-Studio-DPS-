@@ -12,6 +12,11 @@ is in progress.
 
 ### Added
 
+**Canvas, increment 2 - planned** (`frontend/`, M8)
+
+- Suggestions, generation and saving on the Canvas, as components shared with the Wizard's Review
+  step. No new endpoint. Implementation follows.
+
 **Canvas, increment 1 - view and structural edits** (`frontend/`, M8)
 
 - **`/canvas`** - the draft as a React Flow graph: components are nodes (id, technology, category,

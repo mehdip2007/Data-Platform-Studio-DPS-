@@ -12,7 +12,7 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M8 - Canvas, increment 1 built (view and structural edits; ADR-0019, ADR-0020); increment 2 next |
+| **Current phase** | M8 - Canvas, increment 2 (suggestions, generate and save on the Canvas) |
 | **Last completed** | M7 - the Wizard (increment 3: validate on edit, schema-driven settings, `dps serve --frontend`) |
 | **Known technical debt** | None |
 
@@ -244,6 +244,13 @@ A task is done when `make check` passes **and** the documentation obligations ar
 See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-documentation-strategy.md).
 
 ---
+
+## In progress: M8 increment 2 - suggestions, generate and save on the Canvas
+
+Scope in `ROADMAP.md`; scratchpad `HANDOFF-m8-increment-2.md`. The Review step's suggestions,
+generation and save UI become shared components the Canvas side panel also renders. No new ADR:
+no endpoint, port, package or format changes, and ADR-0020 already settled that suggestions are
+applied by the server.
 
 ## Done: M8 increment 1 - the Canvas, view and structural edits
 
