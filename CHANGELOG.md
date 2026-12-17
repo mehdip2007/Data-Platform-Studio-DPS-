@@ -12,6 +12,15 @@ Milestones **M2 - Plugin SDK**, **M3 - Validation**, **M4 - Recommendation**,
 
 ### Added
 
+**Deployment, increment 1 - deploy from the CLI** (`dps-deployment/`, `dps-cli/`, `dps-api/`, M9)
+
+- **`dps deploy [FILE]`** - validate, generate into `.dps/deploy/<project>/`, check that every
+  secret has a value (environment or `--env-file`), then `docker compose up -d --remove-orphans`.
+  `--dry-run` does everything but run Compose. **`dps status`** and **`dps teardown [--volumes]`**
+  (ADR-0021).
+- **`GET /healthz`** and **`GET /readyz`** on `dps serve` (ADR-0022).
+- The API and UIs do not deploy; DPS never writes or prints a secret value.
+
 **Canvas, increment 2 - suggestions, generate and save** (`frontend/`, M8)
 
 - **Fixes, Generate and Save on the Canvas** - the Review step's three jobs, as components both

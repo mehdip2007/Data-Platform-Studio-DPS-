@@ -12,7 +12,7 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M9 - deployment (planned: ADRs and `docs/deployment/` come first) |
+| **Current phase** | M9 - deployment, increment 1: `dps deploy` / `status` / `teardown` and health endpoints (ADR-0021, ADR-0022) |
 | **Last completed** | M8 - the Canvas (React Flow over the shared draft; ADR-0019, ADR-0020) |
 | **Known technical debt** | None |
 
@@ -83,7 +83,7 @@ updated at the end of every milestone and is the fastest way to recover context.
 
 ### Not yet built
 
-Deployment (M9), the AI copilot itself (M10, behind the `Advisor` port M4 already
+Deployment (M9, in progress: CLI-only, Docker Compose), the AI copilot itself (M10, behind the `Advisor` port M4 already
 declares), reverse engineering (M11), and authentication. The Wizard (M7) is complete.
 
 Do not tell a user that any of these exists, and do not build against a milestone that has not
@@ -245,6 +245,17 @@ See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-docume
 
 ---
 
+## In progress: M9 increment 1 - deploy from the CLI
+
+`dps-deployment` (new distribution) validates, generates, checks secrets and runs
+`docker compose` through a `ComposeRunner` port; the CLI wires the real runner. The API never
+deploys (ADR-0021). `/healthz` and `/readyz` join the API outside `/v1` (ADR-0022). New facts a
+contributor must not violate:
+
+- Nothing in `dps-api` starts, stops or inspects a container.
+- The real runner passes an argument list to `subprocess.run`, never a shell string.
+- DPS never writes, logs or returns a secret value; it only checks that keys have values.
+
 ## Done: M8 increment 2 - suggestions, generate and save on the Canvas
 
 Scope in `ROADMAP.md`; scratchpad `HANDOFF-m8-increment-2.md`. The Review step's suggestions,
@@ -323,7 +334,7 @@ be the hard part of a feature not yet designed.
 
 Two things remain outstanding from M6:
 
-- **A health endpoint.** M9 (deployment) is its consumer.
+- **A health endpoint.** Being built in M9 increment 1 as `/healthz` and `/readyz` (ADR-0022).
 - **Authentication.** DPS has no user model anywhere, so adding auth means inventing one - an ADR
   of its own and probably a milestone of its own.
 

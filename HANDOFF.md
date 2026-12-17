@@ -12,6 +12,9 @@ is built on the `m7-increment-3` branch (both gates green); its scratchpad is
 **M8 - the Canvas is built** on `m8-canvas` (PR #10) and `m8-increment-2` (suggestions, generate
 and save on the Canvas), both stacked on PR #9. Scratchpads: `HANDOFF-m8-canvas.md`,
 `HANDOFF-m8-increment-2.md`. Once they merge, M8 is done.
+**M9 - deployment, increment 1** is on `m9-deployment` (stacked on `m8-increment-2`): `dps deploy`
+/ `status` / `teardown` from the CLI (ADR-0021) and `/healthz` / `/readyz` (ADR-0022). Scratchpad:
+`HANDOFF-m9-deployment.md`.
 
 Eight Python distributions live in one uv workspace under the `dps` namespace package: `dps-core`,
 `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-generation`, `dps-backend`,
@@ -32,10 +35,10 @@ Eight Python distributions live in one uv workspace under the `dps` namespace pa
 1. Merge PR #9 (`m7-increment-3`). The living documents already say M7 is done.
 2. **M8 - Canvas**: both increments built. PRs #9 → #10 → (increment 2) are stacked; merge in that
    order, retargeting each to `main` as the one before it lands.
-3. **M9 - deployment**: docs and ADRs first (`docs/deployment/`). It is the consumer the deferred
-   health endpoint has been waiting on.
+3. **M9 - deployment**: increment 1 on `m9-deployment`; see `HANDOFF-m9-deployment.md`. Merge
+   after PR #11.
 4. Cross-cutting, still deferred with reasons: typed project diffing (wanted by conflict
-   resolution), health endpoint (wanted by M9), authentication (needs a user model ADR), PyPI
+   resolution), authentication (needs a user model ADR), PyPI
    publishing, plugin authoring guide.
 
 ## Traps worth knowing (carried from the M7 scratchpad)

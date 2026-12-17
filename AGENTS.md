@@ -7,8 +7,9 @@ Users design a data architecture (YAML, a guided Wizard, later a Canvas); DPS va
 fixes, and generates runnable artifacts (Docker Compose today).
 
 **Current state:** M0–M8 complete (M7 increment 3 in PR #9; M8 in PR #10 and the `m8-increment-2`
-branch, both stacked on PR #9). **M9 (deployment) is next** and starts with its ADRs and
-`docs/deployment/`. M9–M11 are planned, not started.
+branch, both stacked on PR #9). **M9 (deployment) is in progress** on `m9-deployment`: increment 1
+is `dps deploy` / `status` / `teardown` over Docker Compose, CLI only (ADR-0021), and the
+`/healthz` / `/readyz` endpoints (ADR-0022). M10–M11 are planned, not started.
 `ROADMAP.md` is the authority on milestone status; `AGENT.md` on current state.
 
 ## Standing rule: documents before the next phase
@@ -62,6 +63,7 @@ The frontend uses **pnpm 11** (`frontend/`), Node 22+.
 | `dps-validation/` | Rule engine: *why* an architecture is invalid |
 | `dps-recommendation/` | Verified fix suggestions; the `Advisor` port for M10 |
 | `dps-generation/` | Docker Compose via plugin Jinja2 templates |
+| `dps-deployment/` | `dps deploy`: validate → generate → check secrets → `docker compose`, behind a `ComposeRunner` port |
 | `dps-backend/` | Append-only versioned document store (SQLAlchemy, Alembic) |
 | `dps-api/` | FastAPI: stateless operations, persistence, technology catalog, optional Wizard serving |
 | `dps-cli/` | The `dps` command |
@@ -95,6 +97,8 @@ Dependencies point **inward**. Settled rules (do not violate without a new ADR):
 16. `projectStore.loadDocument` is the only wholesale replacement of the draft and announces it
     (`onReplace`); an ordinary edit also yields a new object, so a replacement cannot be detected
     from the outside.
+17. Only the CLI deploys; nothing in `dps-api` runs Docker. The runner uses argument lists, never a
+    shell, and DPS never writes or prints a secret value. (ADR-0021)
 
 ## Coding conventions
 
