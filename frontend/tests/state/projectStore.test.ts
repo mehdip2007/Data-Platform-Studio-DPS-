@@ -224,3 +224,91 @@ describe("projectStore settings", () => {
     expect(useProjectStore.getState().project).toBe(before);
   });
 });
+
+describe("projectStore and the Canvas (ADR-0019)", () => {
+  const store = () => useProjectStore.getState();
+  const project = () => store().project;
+
+  beforeEach(() => {
+    store().reset();
+    store().setMeta({ name: "a" });
+    store().addComponent();
+    store().addComponent();
+    store().updateComponent(0, { id: "ingest" });
+    store().updateComponent(1, { id: "db" });
+    store().addConnection({ source: "ingest", target: "db", role: "writes-to" });
+  });
+
+  it("setPosition writes a versioned layout block, and ignores an unknown id", () => {
+    store().setPosition("db", { x: 10, y: 20 });
+    expect(project().metadata).toEqual({
+      canvas: { version: 1, positions: { db: { x: 10, y: 20 } } },
+    });
+    const before = project();
+    store().setPosition("ghost", { x: 1, y: 1 });
+    expect(project()).toBe(before);
+  });
+
+  it("renaming a component carries its connections and position along", () => {
+    store().setPosition("db", { x: 10, y: 20 });
+    store().updateComponent(1, { id: "warehouse" });
+    expect(project().connections).toEqual([
+      { source: "ingest", target: "warehouse", role: "writes-to" },
+    ]);
+    expect(project().metadata).toEqual({
+      canvas: { version: 1, positions: { warehouse: { x: 10, y: 20 } } },
+    });
+  });
+
+  it("clearing an id and retyping it keeps connections and position throughout", () => {
+    store().setPosition("db", { x: 10, y: 20 });
+    store().updateComponent(1, { id: "" });
+    store().updateComponent(1, { id: "w" });
+    expect(project().connections?.[0].target).toBe("w");
+    expect(project().metadata).toEqual({ canvas: { version: 1, positions: { w: { x: 10, y: 20 } } } });
+  });
+
+  it("a rename away from a duplicated id leaves the other holder's connections alone", () => {
+    store().addComponent();
+    store().updateComponent(2, { id: "db" });
+    store().updateComponent(2, { id: "other" });
+    expect(project().connections?.[0].target).toBe("db");
+  });
+
+  it("a rename that does not touch the id changes no connection", () => {
+    store().updateComponent(1, { technology: "postgres" });
+    expect(project().connections?.[0].target).toBe("db");
+  });
+
+  it("removing a component removes its connections and its position", () => {
+    store().setPosition("db", { x: 1, y: 1 });
+    store().setPosition("ingest", { x: 2, y: 2 });
+    store().removeComponent(1);
+    expect(project().components.map((c) => c.id)).toEqual(["ingest"]);
+    expect(project().connections).toEqual([]);
+    expect(project().metadata).toEqual({
+      canvas: { version: 1, positions: { ingest: { x: 2, y: 2 } } },
+    });
+  });
+
+  it("removing one of two components with the same id keeps the shared connections", () => {
+    store().addComponent();
+    store().updateComponent(2, { id: "db" });
+    store().removeComponent(2);
+    expect(project().connections).toHaveLength(1);
+  });
+
+  it("removing an index with no component is a no-op", () => {
+    const before = project();
+    store().removeComponent(9);
+    expect(project()).toBe(before);
+  });
+
+  it("a layout block of an unknown version is left alone by removes and renames", () => {
+    const foreign = { canvas: { version: 99, anything: true } };
+    store().loadDocument({ ...project(), metadata: foreign });
+    store().removeComponent(1);
+    store().updateComponent(0, { id: "renamed" });
+    expect(project().metadata).toEqual(foreign);
+  });
+});

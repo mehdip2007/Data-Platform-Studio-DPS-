@@ -13,7 +13,7 @@ falls here before building something that depends on a milestone that has not ha
 | **M5** | Artifact Generator | ✅ Done (unreleased) | Docker Compose via Jinja2 templates; the TemplateProvider port |
 | **M6** | Backend | ✅ Done (unreleased) | Persistence and versioning; the FastAPI HTTP API |
 | **M7** | Wizard | ✅ Done (unreleased) | Guided UI for beginners |
-| **M8** | Canvas | Planned | React Flow canvas for experienced users |
+| **M8** | Canvas | ▶ In progress (increment 1 built) | React Flow canvas for experienced users |
 | **M9** | Deployment | Planned | Incremental, Docker-first deployment |
 | **M10** | AI Copilot | Planned | Conversational architecture design |
 | **M11** | Reverse Engineering | Planned | Reconstruct a project model from existing infrastructure |
@@ -347,12 +347,38 @@ this increment merges, M7 is done.
 Still deferred, each for its stated reason: batch apply, autosave, client-side pre-validation, and
 resolving a conflict by diff.
 
-## Next: M8 - Canvas
+## In progress: M8 - Canvas
 
-Planned, not started. Starts with its own ADR(s) and `docs/canvas/` before any code: layout and
-whether canvas positions belong in the project model (they would change the canonical document,
-which is ADR-0003/0004 territory), keyboard navigation of a graph for WCAG 2.1 AA, and whether the
-Canvas wants optimistic local edits (which would reopen ADR-0015).
+A node-graph editor for the experienced user: components are nodes, connections are edges. The
+three questions M8 had to answer before code are settled:
+
+- **Where positions live** - under the free-form `metadata.canvas` block, keyed by component id,
+  written only when the user places a node. No core change, no schema change, no migration
+  ([ADR-0019](docs/architecture/ADR/ADR-0019-canvas-layout-in-metadata.md)).
+- **How it relates to the Wizard** - a `/canvas` route in the same app over the same
+  `projectStore`; React Flow (`@xyflow/react`) is controlled from the store, never a second source
+  of truth. Structural edits are user edits; suggestions stay on the server, so ADR-0015 is not
+  reopened ([ADR-0020](docs/architecture/ADR/ADR-0020-the-canvas.md)).
+- **Keyboard access** - focusable nodes and edges with accessible names, arrow-key moves, Delete,
+  and a side panel that offers a non-pointer path for every structural edit (ADR-0020).
+
+### Increment 1 - view and structural edits (done)
+
+- `/canvas` route (lazy-loaded) and a shared header with a Wizard/Canvas switch and the validation
+  status; `useAutoValidate` mounted once for both views
+- Components as nodes (id, technology, category, issue count), connections as role-labelled edges;
+  default layout by category column for unplaced nodes
+- Drag or arrow-key to move (persisted to `metadata.canvas`); add a component; connect by drag or
+  "Connect to..."; delete nodes and edges; a side panel editing the selected component (same fields
+  and settings form as the Wizard) or connection, with that component's issues
+- `projectStore`: `setPosition`; removing a component also removes its connections and position;
+  renaming one carries its connections and position along
+- Built: 240 frontend tests (Canvas at 100% lines), 873 Python tests. React Flow is a lazy chunk;
+  the Wizard's bundle is unchanged in size
+
+Deferred to a later increment: suggestions, generation and save/load on the Canvas (use the
+Wizard's Review step on the shared draft), graph-aware auto-layout, viewport persistence,
+environments on the graph.
 
 ## Deferred, with a reason
 

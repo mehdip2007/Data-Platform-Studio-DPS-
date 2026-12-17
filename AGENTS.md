@@ -6,9 +6,9 @@
 Users design a data architecture (YAML, a guided Wizard, later a Canvas); DPS validates it, suggests
 fixes, and generates runnable artifacts (Docker Compose today).
 
-**Current state:** M0–M7 complete (M7 increment 3 — validate on edit, schema-driven settings,
-`dps serve --frontend` — on branch `m7-increment-3`). **M8 (Canvas) is next** and starts with its
-ADRs and `docs/canvas/`. M8–M11 are planned, not started.
+**Current state:** M0–M7 complete (M7 increment 3 in PR #9). **M8 (Canvas) increment 1 is
+built** on branch `m8-canvas`: a `/canvas` React Flow view over the same draft as the Wizard,
+positions in `metadata.canvas` (ADR-0019, ADR-0020). M9–M11 are planned, not started.
 `ROADMAP.md` is the authority on milestone status; `AGENT.md` on current state.
 
 ## Standing rule: documents before the next phase
@@ -65,7 +65,7 @@ The frontend uses **pnpm 11** (`frontend/`), Node 22+.
 | `dps-backend/` | Append-only versioned document store (SQLAlchemy, Alembic) |
 | `dps-api/` | FastAPI: stateless operations, persistence, technology catalog, optional Wizard serving |
 | `dps-cli/` | The `dps` command |
-| `frontend/` | The Wizard: Vite + React + TypeScript, Zustand + Immer |
+| `frontend/` | The Wizard (`/wizard`) and the Canvas (`/canvas`, React Flow): Vite + React + TypeScript, Zustand + Immer |
 | `plugins/` | Reference plugins: `postgres`, `dbt` |
 | `docs/` | ADRs, per-module docs (`docs/<module>/`), generated references |
 
@@ -87,6 +87,9 @@ Dependencies point **inward**. Settled rules (do not violate without a new ADR):
 10. The frontend never computes a model change or re-implements validation; the server does. (ADR-0015, ADR-0017)
 11. The API exposes technologies through the core ports, never a plugin manifest. (ADR-0017)
 12. The frontend is Vite + React + TS; no CORS on the API; WCAG 2.1 AA. (ADR-0014, ADR-0018)
+13. Canvas positions live in `metadata.canvas`; the core never reads them. (ADR-0019)
+14. Canvas and Wizard share one `projectStore`; React Flow is controlled from it, and every pointer
+    action has a keyboard path. (ADR-0020)
 
 ## Coding conventions
 
@@ -105,6 +108,8 @@ Dependencies point **inward**. Settled rules (do not violate without a new ADR):
   `docs/examples/minimal-lakehouse.yaml` and `frontend/src/api/openapi.d.ts` are **generated but
   committed**. Regenerate (`make schema`, `make frontend-api-types`); never hand-edit.
 - Zustand selectors that return a new array/object need `useShallow`, or React loops forever.
+- React Flow needs `ResizeObserver`/`DOMMatrixReadOnly` in jsdom (stubbed in `tests/setup.ts`); test
+  the store and roles, not pixel positions.
 - Several files under `docs/architecture/` are stubs; ADRs and `docs/<module>/` are the real docs.
 - `.gitignore` ignores Git internals at the root (`/HEAD`, `/refs/`, …) — do not un-ignore.
 - `AGENT copy.md` at root is a stray duplicate — ignore it.

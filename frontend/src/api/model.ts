@@ -75,6 +75,17 @@ export interface Component {
   secrets?: SecretRef[];
 }
 
+/** The roles a connection can have - `ConnectionRole` in the core. */
+export const CONNECTION_ROLES = [
+  "reads-from",
+  "writes-to",
+  "queries",
+  "orchestrates",
+  "monitors",
+  "authenticates-with",
+  "depends-on",
+] as const;
+
 /** A directed connection between two components, with a role. */
 export interface Connection {
   source: string;
@@ -106,7 +117,8 @@ export interface ProjectDocument {
   components: Component[];
   connections?: Connection[];
   environments?: Environment[];
-  metadata?: Record<string, string>;
+  /** Free-form; the core never reads it. The Canvas keeps its layout under `canvas` (ADR-0019). */
+  metadata?: Record<string, unknown>;
 }
 
 /** An empty project, the starting point for the Wizard. */

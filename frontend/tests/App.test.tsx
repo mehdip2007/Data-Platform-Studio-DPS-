@@ -25,15 +25,21 @@ describe("App routing", () => {
 
   it("renders the wizard with step navigation", () => {
     renderApp();
-    expect(screen.getByText("DPS Wizard")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "DPS" })).toBeInTheDocument();
     expect(screen.getByText("Project")).toBeInTheDocument();
   });
 
   it("renders the components step at /wizard/components", () => {
     renderApp("/wizard/components");
     // The ComponentsStep heading is an <h2>, while the nav link is a <span>
-    const heading = document.querySelector("h2");
-    expect(heading?.textContent).toBe("Components");
+    expect(screen.getByRole("heading", { level: 2, name: "Components" })).toBeInTheDocument();
+  });
+
+  it("lazy-loads the Canvas at /canvas, over the same draft", async () => {
+    useProjectStore.getState().reset();
+    renderApp("/canvas");
+    expect(await screen.findByRole("button", { name: "+ Add component" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Canvas" })).toHaveAttribute("aria-current", "page");
   });
 });
 

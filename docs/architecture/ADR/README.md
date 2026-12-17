@@ -26,6 +26,8 @@ outlives a single release, it needs an ADR.
 | [0016](ADR-0016-optimistic-concurrency.md) | Optimistic concurrency on save: If-Match, and a 409 that explains itself | Accepted | M7 |
 | [0017](ADR-0017-technology-catalog-over-http.md) | The technology catalog over HTTP, for schema-driven settings | Accepted | M7 |
 | [0018](ADR-0018-serving-the-built-wizard.md) | `dps serve` serves the built Wizard | Accepted | M7 |
+| [0019](ADR-0019-canvas-layout-in-metadata.md) | Canvas layout lives in `metadata.canvas` | Accepted | M8 |
+| [0020](ADR-0020-the-canvas.md) | The Canvas: React Flow over the shared draft | Accepted | M8 |
 
 ## Writing one
 

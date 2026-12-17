@@ -4,8 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { WizardLayout } from "../../src/wizard/WizardLayout";
 import { useProjectStore } from "../../src/state/projectStore";
-import { useValidationStore } from "../../src/state/validationStore";
-import { act } from "@testing-library/react";
 
 function renderWithRouter(initialPath: string = "/wizard") {
   return render(
@@ -88,61 +86,3 @@ describe("WizardLayout", () => {
 // Ensure store isolation
 useProjectStore.getState().reset();
 
-describe("WizardLayout validation status", () => {
-  it("starts as not validated yet, in a polite live region", () => {
-    useValidationStore.getState().clear();
-    renderWithRouter();
-    const status = screen.getByRole("status");
-    expect(status).toHaveTextContent("Not validated yet");
-    expect(status).toHaveAttribute("aria-live", "polite");
-  });
-
-  it("follows the validation store through every state", () => {
-    useValidationStore.getState().clear();
-    renderWithRouter("/wizard/components");
-    const status = () => screen.getByRole("status");
-
-    act(() => useValidationStore.setState({ loading: true }));
-    expect(status()).toHaveTextContent("Checking…");
-
-    act(() =>
-      useValidationStore.setState({
-        loading: false,
-        report: { project: "a", valid: true, summary: "no issues", issues: [] },
-      }),
-    );
-    expect(status()).toHaveTextContent("✓ No issues");
-
-    act(() =>
-      useValidationStore.setState({
-        report: {
-          project: "a",
-          valid: false,
-          summary: "1 error",
-          issues: [
-            { rule: "r", severity: "error", message: "m", remedy: "", components: [], path: "" },
-          ],
-        },
-      }),
-    );
-    expect(status()).toHaveTextContent("1 error");
-    expect(status().className).toContain("wizard__status--issues");
-
-    act(() =>
-      useValidationStore.setState({
-        report: {
-          project: "a",
-          valid: true,
-          summary: "1 warning",
-          issues: [
-            { rule: "r", severity: "warning", message: "m", remedy: "", components: [], path: "" },
-          ],
-        },
-      }),
-    );
-    expect(status().className).toContain("wizard__status--ok");
-
-    act(() => useValidationStore.setState({ error: new Error("down") as never }));
-    expect(status()).toHaveTextContent("Could not validate");
-  });
-});
