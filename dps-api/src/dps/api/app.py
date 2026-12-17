@@ -20,7 +20,7 @@ from fastapi import FastAPI
 
 from dps.api.errors import install_error_handlers
 from dps.api.frontend import mount_frontend
-from dps.api.routes import operations, projects, technologies
+from dps.api.routes import health, operations, projects, technologies
 from dps.backend import SqlAlchemyProjectRepository, create_engine, database_url
 from dps.generation import Generator
 from dps.plugin_sdk.registry import Registry
@@ -140,6 +140,8 @@ def create_app(
     app.include_router(operations.router, prefix=API_PREFIX)
     app.include_router(projects.router, prefix=API_PREFIX)
     app.include_router(technologies.router, prefix=API_PREFIX)
+    # Before the frontend fallback, so index.html never shadows them (ADR-0022).
+    app.include_router(health.router)
     # Last: its route matches every path, and Starlette matches in registration order.
     if frontend_dir is not None:
         mount_frontend(app, frontend_dir, api_prefix=API_PREFIX)

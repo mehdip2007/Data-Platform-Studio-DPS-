@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dps-deployment"
+version = "0.2.0"
+description = "Deployment engine for Data Platform Studio: runs generated artifacts with Docker Compose"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Data Platform Studio contributors" }]
+keywords = ["data-platform", "deployment", "docker-compose"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+
+# The engines it drives and the core they read. Never the CLI or the API: the CLI wires the real
+# runner, and the API does not deploy at all (ADR-0021).
+dependencies = ["dps-core", "dps-validation", "dps-generation"]
+
+[project.urls]
+Homepage = "https://github.com/dps/data-platform-studio"
+
+[tool.hatch.build.targets.wheel]
+# PEP 420 namespace package: there is deliberately no src/dps/__init__.py.
+packages = ["src/dps"]

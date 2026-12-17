@@ -59,3 +59,5 @@ Thumbs.db
 /logs/
 /objects/
 /refs/
+# dps deploy output (ADR-0021)
+.dps/

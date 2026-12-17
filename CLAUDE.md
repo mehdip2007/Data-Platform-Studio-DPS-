@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository state
 
-Milestones **M0-M8 are complete**. M8 (the Canvas) is a `/canvas` React Flow view over the same draft as the Wizard, with positions in `metadata.canvas` (ADR-0019, ADR-0020); its suggestions, generate and save UI is shared with the Wizard's Review step. M7's last increment added validate on edit, schema-driven component settings over `GET /v1/technologies` (ADR-0017), and serving the built Wizard from `dps serve --frontend` (ADR-0018). Eight Python distributions live in one uv workspace, all exposing the `dps` namespace package, plus the `frontend/` Vite + React + TypeScript app:
+Milestones **M0-M8 are complete**. M8 (the Canvas) is a `/canvas` React Flow view over the same draft as the Wizard, with positions in `metadata.canvas` (ADR-0019, ADR-0020); its suggestions, generate and save UI is shared with the Wizard's Review step. M7's last increment added validate on edit, schema-driven component settings over `GET /v1/technologies` (ADR-0017), and serving the built Wizard from `dps serve --frontend` (ADR-0018). M9 (deployment) is in progress: `dps deploy` / `status` / `teardown` run Docker Compose from the CLI only (ADR-0021), and the API gains `/healthz` / `/readyz` (ADR-0022). Nine Python distributions live in one uv workspace, all exposing the `dps` namespace package, plus the `frontend/` Vite + React + TypeScript app:
 
 | Distribution | Package | What it is |
 |---|---|---|
@@ -13,6 +13,7 @@ Milestones **M0-M8 are complete**. M8 (the Canvas) is a `/canvas` React Flow vie
 | `dps-validation` | `dps.validation` | Rules that explain *why* an architecture is wrong |
 | `dps-recommendation` | `dps.recommendation` | Proposed fixes, verified before they are offered |
 | `dps-generation` | `dps.generation` | Docker Compose, from plugin Jinja2 templates |
+| `dps-deployment` | `dps.deployment` | `dps deploy`: Docker Compose behind a `ComposeRunner` port, CLI only |
 | `dps-backend` | `dps.backend` | The versioned document store for projects |
 | `dps-api` | `dps.api` | FastAPI: operations, persistence, technology catalog, optional Wizard serving |
 | `dps-cli` | `dps.cli` | The `dps` command |
@@ -20,7 +21,7 @@ Milestones **M0-M8 are complete**. M8 (the Canvas) is a `/canvas` React Flow vie
 
 `templates/` and `deployments/` are empty placeholders. Do not build against them, and do not tell the user they exist.
 
-**What does not exist yet:** Canvas auto-layout and viewport persistence, deployment (M9), the AI copilot behind M4's `Advisor` port (M10), reverse engineering (M11), authentication of any kind.
+**What does not exist yet:** Canvas auto-layout and viewport persistence, deploying from the API or UIs, Helm, the AI copilot behind M4's `Advisor` port (M10), reverse engineering (M11), authentication of any kind.
 
 `AGENT.md` is the authority on current state and is updated at the end of every milestone. If this file and `AGENT.md` disagree, `AGENT.md` is right and this one is stale.
 
@@ -81,6 +82,7 @@ Each is recorded in an ADR. Changing any of them requires a new ADR, not a code 
 9. **The frontend never computes a model change and never re-implements validation.** Suggestions are applied by `POST /v1/recommend/apply`; settings schemas are fetched to *render* a form, and the server's `settings.schema` rule validates. (ADR-0015, ADR-0017)
 10. **The API exposes technologies through the core ports, never a plugin manifest.** (ADR-0017)
 11. **No CORS on the API.** In dev the Vite proxy makes requests same-origin; in production `dps serve --frontend` serves the bundle from the API's own origin, and never shadows `/v1`. (ADR-0014, ADR-0018)
+12. **Only the CLI deploys.** Nothing in `dps-api` starts, stops or inspects a container; the runner passes argument lists, never a shell; DPS never writes or prints a secret value. (ADR-0021)
 
 ### Where things live
 
@@ -121,7 +123,7 @@ Files are kept small on purpose (no god modules). A new concept gets a new modul
 - **Errors explain why.** Every error in `dps.core.errors` carries structured attributes and a message that says what went wrong *and* why it is a problem. Match that standard.
 - **Documents before code.** A milestone updates `docs/<module>/`, `ROADMAP.md`, `AGENT.md`, `HANDOFF.md` and `CHANGELOG.md` *before* its implementation, not as a trailing commit. Writing the design in prose while it is still cheap to change is the point; documents written afterwards only describe whatever got built.
 
-`ROADMAP.md` sequences M0 through M11 and records which are done. Check where a request falls before building something that depends on a milestone that has not happened yet. **M8 is done; M9 (deployment) is next** and starts with its own ADRs and `docs/deployment/`.
+`ROADMAP.md` sequences M0 through M11 and records which are done. Check where a request falls before building something that depends on a milestone that has not happened yet. **M8 is done; M9 (deployment) is in progress** - see ADR-0021, ADR-0022 and `docs/deployment/`.
 
 ### Standing rule: update the living documents before the next phase
 

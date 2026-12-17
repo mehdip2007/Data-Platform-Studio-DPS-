@@ -28,6 +28,8 @@ outlives a single release, it needs an ADR.
 | [0018](ADR-0018-serving-the-built-wizard.md) | `dps serve` serves the built Wizard | Accepted | M7 |
 | [0019](ADR-0019-canvas-layout-in-metadata.md) | Canvas layout lives in `metadata.canvas` | Accepted | M8 |
 | [0020](ADR-0020-the-canvas.md) | The Canvas: React Flow over the shared draft | Accepted | M8 |
+| [0021](ADR-0021-deployment-from-the-cli.md) | Deployment runs Docker Compose, from the CLI only | Accepted | M9 |
+| [0022](ADR-0022-health-endpoints.md) | Health endpoints: liveness without the database, readiness with it | Accepted | M9 |
 
 ## Writing one
 

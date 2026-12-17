@@ -14,7 +14,7 @@ falls here before building something that depends on a milestone that has not ha
 | **M6** | Backend | ✅ Done (unreleased) | Persistence and versioning; the FastAPI HTTP API |
 | **M7** | Wizard | ✅ Done (unreleased) | Guided UI for beginners |
 | **M8** | Canvas | ✅ Done (unreleased) | React Flow canvas for experienced users |
-| **M9** | Deployment | Planned | Incremental, Docker-first deployment |
+| **M9** | Deployment | 🚧 In progress | Incremental, Docker-first deployment |
 | **M10** | AI Copilot | Planned | Conversational architecture design |
 | **M11** | Reverse Engineering | Planned | Reconstruct a project model from existing infrastructure |
 
@@ -401,6 +401,39 @@ shared components.
 Still deferred, each for its reason (`docs/canvas/future-work.md`): graph-aware auto-layout
 ("tidy up" - a ~300 kB dependency for a convenience), viewport persistence, environments on the
 graph (waiting on per-environment overrides in the model).
+
+## In progress: M9 - Deployment
+
+From a file a user could run to a platform that is running. The questions M9 had to answer before
+code are settled:
+
+- **Who runs Docker** - the CLI only: `dps deploy`, `dps status`, `dps teardown`. The API and the
+  UIs do not deploy, because the API is unauthenticated
+  ([ADR-0021](docs/architecture/ADR/ADR-0021-deployment-from-the-cli.md)).
+- **Where secrets come from** - the environment or an `--env-file`, checked before anything starts;
+  DPS writes a `.env.example` with empty values and never writes or prints a value (ADR-0021).
+- **What incremental means** - `docker compose -p <project> up -d --remove-orphans`: Compose
+  recreates what changed, removes deleted components, keeps volumes (ADR-0021).
+- **Health of DPS itself** - `GET /healthz` (liveness) and `GET /readyz` (the store can serve)
+  ([ADR-0022](docs/architecture/ADR/ADR-0022-health-endpoints.md)).
+
+### Increment 1 - deploy with Docker Compose from the CLI (done)
+
+- New distribution `dps-deployment`: the `ComposeRunner` port, `DockerComposeRunner` (argument
+  lists, never a shell), secret checks, and the `Deployer` (validate → generate → write → check
+  secrets → compose)
+- `dps deploy [FILE] [--dir DIR] [--env-file FILE] [--dry-run]`, `dps status`, `dps teardown
+  [--volumes]`
+- `/healthz` and `/readyz` in `dps-api`, outside `/v1` and the OpenAPI schema
+- The test suite stays Docker-free (a fake runner); the real runner is checked by hand
+
+Built: 927 Python tests (`dps.deployment` at 100% branch coverage), 258 frontend tests. Checked by
+hand: `--dry-run`, the missing-secret refusal and the "Docker not installed" refusal against the
+real CLI. A real `docker compose up` has not been run in development (no Docker on that machine) -
+see the README's Deployment section to try it.
+
+Deferred: deploying from the API/UIs (needs authentication), waiting for health (`up --wait`),
+deployment history, Helm, remote Docker contexts. See [docs/deployment/](docs/deployment/overview.md).
 
 ## Deferred, with a reason
 
