@@ -14,11 +14,21 @@ Branch `m9-deployment`, stacked on `m8-increment-2` (PR #11). Delete this file o
 ## Status
 
 - [x] Docs-first commit (ADRs, `docs/deployment/`, living docs)
-- [ ] `dps-deployment` package + tests
-- [ ] CLI commands + tests
-- [ ] Health endpoints + tests; reserve paths in the frontend fallback
-- [ ] Gates: `make check`, `make check-frontend`
-- [ ] Close-out docs; push; PR
+- [x] `dps-deployment` package + tests (100% branch coverage)
+- [x] CLI commands + tests (`dps.cli.deploy`, wired in `main.py` with a `runner=` seam)
+- [x] Health endpoints + tests (registered before the frontend fallback, so never shadowed)
+- [x] Gates: `make check` (927 passed), `make check-frontend` (258 passed)
+- [x] Close-out docs; push; PR
+- [ ] **Unverified:** a real `docker compose up` / `ps` / `down` - no Docker on the dev machine
+
+## Decisions made during implementation
+
+- `available()` probes three things in order: `docker` on PATH, `docker info`, `docker compose
+  version`, with a 15 s timeout on each probe.
+- Every Compose call passes `-p <name>` and, when the generated file exists, `-f <absolute path>`;
+  `status`/`teardown` fall back to the cwd if the deploy directory was deleted.
+- `teardown` always passes `--remove-orphans`.
+- `/readyz` reports the exception *type* only, never its message (which can carry a DSN).
 
 ## Traps
 

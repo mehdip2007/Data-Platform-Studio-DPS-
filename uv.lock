@@ -12,6 +12,7 @@ members = [
     "dps-backend",
     "dps-cli",
     "dps-core",
+    "dps-deployment",
     "dps-generation",
     "dps-plugin-sdk",
     "dps-recommendation",
@@ -307,6 +308,7 @@ dependencies = [
     { name = "dps-api" },
     { name = "dps-backend" },
     { name = "dps-core" },
+    { name = "dps-deployment" },
     { name = "dps-generation" },
     { name = "dps-plugin-sdk" },
     { name = "dps-recommendation" },
@@ -318,6 +320,7 @@ requires-dist = [
     { name = "dps-api", editable = "dps-api" },
     { name = "dps-backend", editable = "dps-backend" },
     { name = "dps-core", editable = "core" },
+    { name = "dps-deployment", editable = "dps-deployment" },
     { name = "dps-generation", editable = "dps-generation" },
     { name = "dps-plugin-sdk", editable = "dps-plugin-sdk" },
     { name = "dps-recommendation", editable = "dps-recommendation" },
@@ -337,6 +340,23 @@ dependencies = [
 requires-dist = [
     { name = "pydantic", specifier = ">=2.9" },
     { name = "pyyaml", specifier = ">=6.0" },
+]
+
+[[package]]
+name = "dps-deployment"
+version = "0.2.0"
+source = { editable = "dps-deployment" }
+dependencies = [
+    { name = "dps-core" },
+    { name = "dps-generation" },
+    { name = "dps-validation" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "dps-core", editable = "core" },
+    { name = "dps-generation", editable = "dps-generation" },
+    { name = "dps-validation", editable = "dps-validation" },
 ]
 
 [[package]]
@@ -408,6 +428,7 @@ dependencies = [
     { name = "dps-backend" },
     { name = "dps-cli" },
     { name = "dps-core" },
+    { name = "dps-deployment" },
     { name = "dps-generation" },
     { name = "dps-plugin-sdk" },
     { name = "dps-recommendation" },
@@ -434,6 +455,7 @@ requires-dist = [
     { name = "dps-backend", editable = "dps-backend" },
     { name = "dps-cli", editable = "dps-cli" },
     { name = "dps-core", editable = "core" },
+    { name = "dps-deployment", editable = "dps-deployment" },
     { name = "dps-generation", editable = "dps-generation" },
     { name = "dps-plugin-sdk", editable = "dps-plugin-sdk" },
     { name = "dps-recommendation", editable = "dps-recommendation" },

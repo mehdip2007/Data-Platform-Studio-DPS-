@@ -16,8 +16,8 @@ and save on the Canvas), both stacked on PR #9. Scratchpads: `HANDOFF-m8-canvas.
 / `status` / `teardown` from the CLI (ADR-0021) and `/healthz` / `/readyz` (ADR-0022). Scratchpad:
 `HANDOFF-m9-deployment.md`.
 
-Eight Python distributions live in one uv workspace under the `dps` namespace package: `dps-core`,
-`dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-generation`, `dps-backend`,
+Nine Python distributions live in one uv workspace under the `dps` namespace package: `dps-core`,
+`dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-generation`, `dps-deployment`, `dps-backend`,
 `dps-api`, `dps-cli`. `frontend/` is the Wizard (Vite + React + TS, pnpm 11).
 
 - **M1 - Core**: the immutable Canonical Project Model, codec, JSON Schema, migrations.
@@ -26,6 +26,8 @@ Eight Python distributions live in one uv workspace under the `dps` namespace pa
 - **M4 - Recommendation**: verified suggestions, `dps recommend`, the `Advisor` port (ADR-0010).
 - **M5 - Artifact Generator**: Docker Compose from plugin templates (ADR-0011).
 - **M6 - Backend**: versioned document store and the FastAPI API (ADR-0012, ADR-0013).
+- **M9 - Deployment** (increment 1): `dps deploy` / `status` / `teardown` over Docker Compose, CLI
+  only (ADR-0021); `/healthz` / `/readyz` (ADR-0022).
 - **M7 - Wizard**: guided form → validate → accept a fix → generate → save, with conflict detection
   (ADR-0014, ADR-0015, ADR-0016). Increment 3 adds validate on edit, schema-driven settings over
   `/v1/technologies` (ADR-0017), and `dps serve --frontend` (ADR-0018).
@@ -64,6 +66,9 @@ Eight Python distributions live in one uv workspace under the `dps` namespace pa
 - **React Flow in jsdom** needs the `ResizeObserver` / `DOMMatrixReadOnly` / `offsetWidth` stubs in
   `tests/setup.ts`, and still never draws edges (no handle measurement). Test edge behaviour by
   stubbing `ReactFlow` and replaying change objects (`tests/canvas/CanvasCallbacks.test.tsx`).
+
+- **Unverified: a real `docker compose up`.** The suite injects a fake runner; the dev machine had
+  no Docker. Try it by hand (README → Deployment) before calling M9 increment 1 proven.
 
 ## Known warts
 

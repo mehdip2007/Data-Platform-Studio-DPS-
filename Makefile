@@ -28,8 +28,8 @@ test: ## Run the test suite with coverage
 coverage-per-package: ## Enforce the coverage floor on each package, not just the total
 	@# A single global floor lets a well-tested package hide an untested one: dps.core at 100%
 	@# masked dps.plugin_sdk.sources at 55% and the gate stayed green.
-	@for pkg in core plugin_sdk validation recommendation generation backend api cli; do \
-		printf '  dps.%-11s ' "$$pkg"; \
+	@for pkg in core plugin_sdk validation recommendation generation deployment backend api cli; do \
+		printf '  dps.%-14s ' "$$pkg"; \
 		uv run coverage report --include="*/dps/$$pkg/*" --fail-under=$(COVERAGE_FLOOR) \
 			--format=total 2>/dev/null \
 			|| { echo "FAILED: below the $(COVERAGE_FLOOR)% floor"; exit 1; }; \

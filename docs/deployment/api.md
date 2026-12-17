@@ -42,12 +42,15 @@ Not under `/v1` and not in the OpenAPI schema (ADR-0022). There is no deploy end
 ## Python
 
 ```python
-from dps.deployment import Deployer, DockerComposeRunner
+from dps.deployment import Deployer, DockerComposeRunner, default_directory
 
 deployer = Deployer(validator=validator, generator=generator, runner=DockerComposeRunner())
-outcome = deployer.deploy(project, directory=Path(".dps/deploy/analytics"), env=os.environ)
+outcome = deployer.deploy(project, directory=default_directory(project.name), env=os.environ)
+deployer.status(project.name, directory=..., env=os.environ)
+deployer.teardown(project.name, directory=..., env=os.environ, volumes=False)
 ```
 
 `outcome` is a `DeployOutcome`: `status` (`deployed`, `dry_run`, `invalid`, `nothing_generated`,
-`missing_secrets`, `compose_failed`), the validation report, the missing secrets, the command, and
-Compose's output. It never raises for an expected refusal.
+`missing_secrets`, `docker_unavailable`, `compose_failed`), the validation and generation reports,
+the files written, the missing secrets (keys and components, never values), the command, and
+Compose's output. `status` / `teardown` return a `ComposeOutcome`. It never raises for an expected refusal.

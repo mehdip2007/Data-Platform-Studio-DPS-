@@ -30,6 +30,7 @@ dependencies = [
     "dps-validation",
     "dps-recommendation",
     "dps-generation",
+    "dps-deployment",
     "dps-backend",
     "dps-api",
 ]

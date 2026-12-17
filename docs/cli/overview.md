@@ -14,6 +14,9 @@ dps plugins lint          # problems: load failures and non-fatal warnings
 dps validate [FILE]       # what is wrong with a project, and why
 dps recommend [FILE]      # fixes for what validation found; --accept ID applies one
 dps generate [FILE] -o D  # render a validated project into Docker Compose
+dps deploy [FILE]         # validate, generate, check secrets, docker compose up (--dry-run)
+dps status [FILE]         # docker compose ps for the project
+dps teardown [FILE]       # docker compose down (--volumes deletes data)
 
 dps projects save [FILE]  # store a project as a new version
 dps projects list         # every project in the store
@@ -22,7 +25,8 @@ dps projects load NAME    # write a stored project out as YAML
 dps projects delete NAME  # remove a project and all its versions (needs --yes)
 ```
 
-Every command that reads a project file defaults to `dps.project.yaml`.
+Every command that reads a project file defaults to `dps.project.yaml`. The deploy commands are
+documented in [docs/deployment/api.md](../deployment/api.md).
 
 Common flags on the plugin-aware subcommands - everything except `dps projects`, which touches no
 plugins:

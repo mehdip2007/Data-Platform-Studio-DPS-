@@ -417,7 +417,7 @@ code are settled:
 - **Health of DPS itself** - `GET /healthz` (liveness) and `GET /readyz` (the store can serve)
   ([ADR-0022](docs/architecture/ADR/ADR-0022-health-endpoints.md)).
 
-### Increment 1 - deploy with Docker Compose from the CLI (in progress)
+### Increment 1 - deploy with Docker Compose from the CLI (done)
 
 - New distribution `dps-deployment`: the `ComposeRunner` port, `DockerComposeRunner` (argument
   lists, never a shell), secret checks, and the `Deployer` (validate → generate → write → check
@@ -426,6 +426,11 @@ code are settled:
   [--volumes]`
 - `/healthz` and `/readyz` in `dps-api`, outside `/v1` and the OpenAPI schema
 - The test suite stays Docker-free (a fake runner); the real runner is checked by hand
+
+Built: 927 Python tests (`dps.deployment` at 100% branch coverage), 258 frontend tests. Checked by
+hand: `--dry-run`, the missing-secret refusal and the "Docker not installed" refusal against the
+real CLI. A real `docker compose up` has not been run in development (no Docker on that machine) -
+see the README's Deployment section to try it.
 
 Deferred: deploying from the API/UIs (needs authentication), waiting for health (`up --wait`),
 deployment history, Helm, remote Docker contexts. See [docs/deployment/](docs/deployment/overview.md).

@@ -17,13 +17,15 @@ it; nothing else does. The API does not (ADR-0021).
 
 ```python
 class ComposeRunner(Protocol):
-    def available(self) -> str | None: ...          # None if usable, else why not
+    def available(self) -> str | None: ...  # None if usable, else why not
     def run(self, args: Sequence[str], cwd: Path, env: Mapping[str, str]) -> ComposeResult: ...
 ```
 
 `DockerComposeRunner` calls `subprocess.run(["docker", "compose", *args], cwd=..., env=...)` with
 an argument list (never `shell=True`) and captures output. `available()` checks that the `docker`
-binary exists (`shutil.which`) and that `docker info` succeeds, and says which one failed.
+binary exists (`shutil.which`), that `docker info` succeeds, and that `docker compose version`
+succeeds, and says which one failed. `which` and `run` are constructor arguments, so its decisions
+are tested without Docker.
 
 Tests use a fake runner that records the arguments it was given and returns a scripted result, so
 the suite needs no Docker.

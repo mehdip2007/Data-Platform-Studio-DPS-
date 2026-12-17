@@ -5,13 +5,13 @@ description = "Data Platform Studio - development workspace root"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
-dependencies = ["dps-core", "dps-plugin-sdk", "dps-validation", "dps-recommendation", "dps-generation", "dps-backend", "dps-api", "dps-cli"]
+dependencies = ["dps-core", "dps-plugin-sdk", "dps-validation", "dps-recommendation", "dps-generation", "dps-deployment", "dps-backend", "dps-api", "dps-cli"]
 
 [tool.uv]
 package = false
 
 [tool.uv.workspace]
-members = ["core", "dps-plugin-sdk", "dps-validation", "dps-recommendation", "dps-generation", "dps-backend", "dps-api", "dps-cli"]
+members = ["core", "dps-plugin-sdk", "dps-validation", "dps-recommendation", "dps-generation", "dps-deployment", "dps-backend", "dps-api", "dps-cli"]
 
 [tool.uv.sources]
 dps-core = { workspace = true }
@@ -19,6 +19,7 @@ dps-plugin-sdk = { workspace = true }
 dps-validation = { workspace = true }
 dps-recommendation = { workspace = true }
 dps-generation = { workspace = true }
+dps-deployment = { workspace = true }
 dps-backend = { workspace = true }
 dps-api = { workspace = true }
 dps-cli = { workspace = true }
@@ -108,13 +109,14 @@ python_version = "3.12"
 strict = true
 namespace_packages = true
 explicit_package_bases = true
-mypy_path = ".:core/src:dps-plugin-sdk/src:dps-validation/src:dps-recommendation/src:dps-generation/src:dps-backend/src:dps-api/src:dps-cli/src"
+mypy_path = ".:core/src:dps-plugin-sdk/src:dps-validation/src:dps-recommendation/src:dps-generation/src:dps-deployment/src:dps-backend/src:dps-api/src:dps-cli/src"
 files = [
     "core/src/dps",
     "dps-plugin-sdk/src/dps",
     "dps-validation/src/dps",
     "dps-recommendation/src/dps",
     "dps-generation/src/dps",
+    "dps-deployment/src/dps",
     "dps-backend/src/dps",
     # Alembic's env.py imports the package. Type-checked so a rename in the package cannot leave
     # a stale import here that only fails when a migration actually runs.
@@ -153,7 +155,7 @@ markers = [
 asyncio_mode = "strict"
 
 [tool.coverage.run]
-source = ["dps.core", "dps.plugin_sdk", "dps.validation", "dps.recommendation", "dps.generation", "dps.backend", "dps.api", "dps.cli"]
+source = ["dps.core", "dps.plugin_sdk", "dps.validation", "dps.recommendation", "dps.generation", "dps.deployment", "dps.backend", "dps.api", "dps.cli"]
 branch = true
 
 [tool.coverage.report]

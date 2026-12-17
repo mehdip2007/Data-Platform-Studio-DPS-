@@ -13,6 +13,7 @@ Subcommands:
 - ``dps generate [FILE] -o DIR`` - render a validated project into Docker Compose artifacts.
 - ``dps projects ...``       - save, list and load projects from the versioned store.
 - ``dps serve``             - run the HTTP API (M6 increment 2, ADR-0013).
+- ``dps deploy|status|teardown [FILE]`` - run a project with Docker Compose (M9, ADR-0021).
 
 The interface is deliberately stdlib-only (``argparse``) to keep the dependency surface minimal.
 
@@ -32,9 +33,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from dps.backend import SqlAlchemyProjectRepository, create_engine, database_url
+from dps.cli.deploy import DEPLOY_COMMANDS, add_deploy_parsers, run_deploy_command
 from dps.core.errors import DpsError, ProjectNotFoundError
 from dps.core.issues import Severity
 from dps.core.serialization import dump_project, load_project, save_project
+from dps.deployment import Deployer, DockerComposeRunner
 from dps.generation import Generator
 from dps.plugin_sdk.registry import Registry
 from dps.plugin_sdk.sources import EntryPointSource, FilesystemSource, PluginSource
@@ -47,6 +50,7 @@ if TYPE_CHECKING:
 
     from dps.core.model import Project
     from dps.core.ports import ProjectRepository
+    from dps.deployment import ComposeRunner
     from dps.generation import GenerationReport
     from dps.recommendation import RecommendationReport
     from dps.validation import ValidationReport
@@ -64,6 +68,7 @@ def main(
     argv: Sequence[str] | None = None,
     registry: Registry | None = None,
     repository: ProjectRepository | None = None,
+    runner: ComposeRunner | None = None,
 ) -> int:
     """Entry point for the ``dps`` command.
 
@@ -74,6 +79,8 @@ def main(
             machine running the tests.
         repository: An explicit project store, bypassing ``$DPS_DATABASE_URL``. The same seam for
             the same reason: the CLI's tests should not need a database.
+        runner: An explicit ``docker compose`` runner for the deploy commands. The same seam
+            again: the CLI's tests must not need Docker (ADR-0021).
 
     Returns:
         A process exit code.
@@ -97,6 +104,8 @@ def main(
         return _run_projects(args, repository)
     if args.command == "serve":
         return _run_serve(args, registry, repository)
+    if args.command in DEPLOY_COMMANDS:
+        return _run_deploy(args, registry, runner)
 
     parser.print_help()
     return 0
@@ -192,6 +201,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     _add_projects_parser(subparsers)
     _add_serve_parser(subparsers, common)
+    add_deploy_parsers(subparsers, common, DEFAULT_PROJECT_FILE)
 
     return parser
 
@@ -609,6 +619,40 @@ def _run_generate(args: argparse.Namespace, registry: Registry | None) -> int:
     _print_generation_problems(gen_report)
     _report_problems(registry)
     return 0
+
+
+def _run_deploy(
+    args: argparse.Namespace, registry: Registry | None, runner: ComposeRunner | None
+) -> int:
+    """Load a project and hand it to the deployer, wired with the real runner by default."""
+    project = _load_or_report(args.project)
+    if project is None:
+        return 1
+    registry = registry if registry is not None else _registry_for(args)
+    deployer = Deployer(
+        validator=Validator(catalog=registry, settings=registry, component_rules=registry),
+        generator=Generator(templates=registry),
+        runner=runner if runner is not None else DockerComposeRunner(),
+    )
+    return run_deploy_command(args, project, deployer, _print_report)
+
+
+def _load_or_report(project_arg: str) -> Project | None:
+    """Load the project file, or print why it cannot be and return ``None``."""
+    path = Path(project_arg)
+    if not path.is_file():
+        print(f"dps: no project file at {path}.", file=sys.stderr)
+        if project_arg == DEFAULT_PROJECT_FILE:
+            print(
+                f"dps: pass a path, or create {DEFAULT_PROJECT_FILE} in this directory.",
+                file=sys.stderr,
+            )
+        return None
+    try:
+        return load_project(path)
+    except (DpsError, ValueError) as exc:
+        print(f"dps: could not read {path}:\n{exc}", file=sys.stderr)
+        return None
 
 
 def _print_generation_problems(report: GenerationReport) -> None:
