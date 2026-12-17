@@ -12,7 +12,7 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M8 - Canvas, increment 1 (view and structural edits; ADR-0019, ADR-0020) |
+| **Current phase** | M8 - Canvas, increment 1 built (view and structural edits; ADR-0019, ADR-0020); increment 2 next |
 | **Last completed** | M7 - the Wizard (increment 3: validate on edit, schema-driven settings, `dps serve --frontend`) |
 | **Known technical debt** | None |
 
@@ -245,11 +245,19 @@ See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-docume
 
 ---
 
-## In progress: M8 increment 1 - the Canvas, view and structural edits
+## Done: M8 increment 1 - the Canvas, view and structural edits
 
 Scope in `ROADMAP.md`; scratchpad `HANDOFF-m8-canvas.md`. A `/canvas` route over the shared
 `projectStore`, React Flow controlled from the store, positions in `metadata.canvas`, a side panel
-for keyboard-only editing. No new endpoint, no Python change.
+for keyboard-only editing. No new endpoint; the only Python change is a contract test that the
+layout block survives save, load and validate unchanged.
+
+1. **React Flow never owns state.** Nodes and edges are recomputed from the draft each render;
+   change events become store actions. Only in-flight drag positions and the selection are local.
+2. **The Canvas refuses only what the core cannot construct** (self-loop, exact duplicate edge);
+   everything else it writes and lets validation judge.
+3. **Removing or renaming a component carries its connections and position** - in the Wizard too,
+   since it is the same store.
 
 ## Done: M7 increment 3 - finishing the Wizard
 

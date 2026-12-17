@@ -25,6 +25,17 @@ Moving a node changes the document, so validate-on-edit runs and stale suggestio
 and a save after only moving nodes is a new version. This is honest (the document did change) but
 not free.
 
+## Edges cannot be focused until they are drawn
+
+React Flow draws an edge once it has measured both nodes' handles. Until then (and in a layout-less
+test environment) the edge is not in the tab order. Every connection is still reachable from the
+side panel: a selected component lists its connections as buttons.
+
+## Self-connections and exact duplicates are refused, not reported
+
+Everywhere else the Canvas lets the server judge. These two the core cannot represent at all - the
+API would answer `422` rather than an issue - so the Canvas refuses them and says why.
+
 ## Environments are not on the Canvas
 
 Environments are not part of the graph. Edit them in the Wizard's Environments step.

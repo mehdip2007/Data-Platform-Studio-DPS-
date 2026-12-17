@@ -12,10 +12,22 @@ is in progress.
 
 ### Added
 
-**Canvas, increment 1 - planned** (`frontend/`, M8)
+**Canvas, increment 1 - view and structural edits** (`frontend/`, M8)
 
-- ADR-0019 (Canvas layout lives in `metadata.canvas`) and ADR-0020 (the Canvas: React Flow over the
-  shared draft), and `docs/canvas/`. Implementation follows.
+- **`/canvas`** - the draft as a React Flow graph: components are nodes (id, technology, category,
+  issue count as text), connections are role-labelled edges. Same draft as the Wizard; switch views
+  from the new shared header at any time. Lazy-loaded, so the Wizard does not download React Flow.
+- Drag or arrow-key nodes; positions are saved in `metadata.canvas` (ADR-0019). Unplaced nodes get
+  a deterministic layout by category, which is never written into the document.
+- Add components, connect by drag or by "Connect to..." in the side panel, delete with Delete /
+  Backspace or a button. The side panel edits the selected component with the same fields and
+  settings form as the Wizard, lists its connections and issues, and edits a connection's role.
+- Every pointer action has a keyboard path; nodes and edges have accessible names (ADR-0020).
+- Removing a component now also removes its connections (and position); renaming one carries them
+  along - in the Wizard too. Previously a removal left connections that made the document
+  unparseable.
+- `ProjectDocument.metadata` is typed `Record<string, unknown>`, matching the model.
+- ADR-0019, ADR-0020, `docs/canvas/`. 240 frontend tests, 873 Python tests.
 
 **Wizard, increment 3 - finishing it** (`frontend/`, `dps-api`, `dps-cli`, M7)
 

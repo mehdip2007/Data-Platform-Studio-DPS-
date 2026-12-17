@@ -40,7 +40,8 @@ metadata:
 
 - `version` is the shape of *this* block, owned by the Canvas, independent of `schema_version`.
   A Canvas that meets a `version` it does not understand ignores the block and lays out from
-  scratch; it never rewrites it.
+  scratch. It leaves the block untouched - removing or renaming components does not rewrite it -
+  until the user places a node, which replaces it with one this Canvas understands.
 - `positions` is keyed by component id. Coordinates are numbers in React Flow's coordinate space
   (top-left origin, unscaled).
 - Nothing else lives under `metadata.canvas` in this version. Viewport, zoom, and grouping are not

@@ -22,17 +22,64 @@ body {
   margin: 0;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* --- App layout (shared by Wizard and Canvas) --- */
+
+.app {
   max-width: 900px;
   margin-inline: auto;
   padding: 1rem;
 }
 
-/* --- Wizard layout --- */
-
-.wizard__header h1 {
-  font-size: 1.5rem;
-  margin-bottom: 0.5rem;
+.app--wide {
+  max-width: none;
 }
+
+.app__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.app__header h1 {
+  font-size: 1.5rem;
+  margin: 0;
+}
+
+.app__views ul {
+  list-style: none;
+  display: flex;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0;
+}
+
+.app__views a {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  text-decoration: none;
+}
+
+.app__views a[aria-current="page"] {
+  font-weight: bold;
+  background: #e0e7ff;
+}
+
+/* --- Wizard layout --- */
 
 .wizard__steps ol {
   list-style: none;
@@ -73,6 +120,112 @@ body {
   margin-top: 1.5rem;
   padding-top: 1rem;
   border-top: 1px solid #ddd;
+}
+
+/* --- Canvas (ADR-0020) --- */
+
+.canvas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 1rem;
+}
+
+@media (max-width: 900px) {
+  .canvas {
+    grid-template-columns: 1fr;
+  }
+}
+
+.canvas__graph {
+  position: relative;
+  height: 70vh;
+  min-height: 420px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.canvas__empty {
+  position: absolute;
+  inset: 1rem auto auto 1rem;
+  z-index: 5;
+  margin: 0;
+}
+
+.canvas__notice {
+  position: absolute;
+  left: 1rem;
+  bottom: 0.5rem;
+  z-index: 5;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.canvas__panel {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.canvas__hint {
+  font-size: 0.875rem;
+  color: #555;
+}
+
+.canvas__connections {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.5rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.canvas__connect {
+  border: 1px dashed #ccc;
+  border-radius: 4px;
+  margin: 0.75rem 0;
+}
+
+.canvas-node {
+  min-width: 160px;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid #64748b;
+  border-radius: 6px;
+  background: #fff;
+  color: #111;
+  font-size: 0.8125rem;
+}
+
+.canvas-node--selected {
+  outline: 3px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+.canvas-node--warning {
+  border-color: var(--issue-warning-border);
+}
+
+.canvas-node--error {
+  border-color: var(--issue-error-border);
+}
+
+.canvas-node__id {
+  font-weight: bold;
+}
+
+.canvas-node__category,
+.canvas-node__technology {
+  color: #444;
+}
+
+.canvas-node__issues {
+  margin-top: 0.25rem;
+  font-weight: bold;
+}
+
+.react-flow__node:focus-visible,
+.react-flow__edge:focus-visible {
+  outline: 3px solid #4f46e5;
+  outline-offset: 2px;
 }
 
 /* --- Form fields --- */
@@ -267,16 +420,16 @@ body {
 
 /* --- Live validation status, notices, settings --- */
 
-.wizard__status {
+.app__status {
   margin: 0.25rem 0 0 0;
   font-size: 0.875rem;
 }
 
-.wizard__status--ok {
+.app__status--ok {
   color: #15803d;
 }
 
-.wizard__status--issues {
+.app__status--issues {
   color: var(--field-error);
 }
 
@@ -361,8 +514,25 @@ button:disabled {
     color: #bbb;
   }
 
-  .wizard__status--ok {
+  .app__status--ok {
     color: #4ade80;
+  }
+
+  .app__views a {
+    border-color: #444;
+  }
+
+  .app__views a[aria-current="page"] {
+    background: #3730a3;
+  }
+
+  .canvas__graph,
+  .canvas__connect {
+    border-color: #444;
+  }
+
+  .canvas__hint {
+    color: #bbb;
   }
 
   .yaml-preview {

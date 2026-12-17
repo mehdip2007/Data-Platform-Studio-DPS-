@@ -147,6 +147,19 @@ class TestRoundTrip:
 
         assert client.get("/v1/projects/analytics/versions/2").json()["project"] == document
 
+    def test_canvas_layout_in_metadata_comes_back_unchanged(self, client: TestClient) -> None:
+        """ADR-0019: the server stores the Canvas's layout block and never reads or rewrites it."""
+        document = document_of(a_project())
+        layout = {"version": 1, "positions": {"warehouse": {"x": 240.5, "y": -80}}}
+        document["metadata"] = {"owner": "data-team", "canvas": layout}
+
+        assert client.post("/v1/projects", json={"project": document}).status_code == 201
+        loaded = client.get("/v1/projects/analytics").json()["project"]
+        assert loaded["metadata"] == {"owner": "data-team", "canvas": layout}
+
+        report = client.post("/v1/validate", json={"project": document}).json()
+        assert all("metadata" not in issue["path"] for issue in report["issues"])
+
     def test_rollback_is_load_then_save(self, client: TestClient) -> None:
         save(client, a_project(version="1.0.0"))
         save(client, a_project(version="2.0.0"))

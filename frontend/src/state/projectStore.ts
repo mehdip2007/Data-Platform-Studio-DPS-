@@ -22,6 +22,7 @@ import {
   type StackCategory,
   emptyProject,
 } from "../api/model";
+import { readPositions, writePositions, type Position } from "../canvas/layout";
 
 interface ProjectState {
   /** The draft being built. */
@@ -32,8 +33,15 @@ interface ProjectState {
 
   // --- Components ---
   addComponent: () => void;
+  /**
+   * Merge fields into a component. Changing its `id` carries its connections
+   * and its Canvas position along, so a rename never strands them.
+   */
   updateComponent: (index: number, fields: Partial<Component>) => void;
+  /** Remove a component, every connection to or from it, and its Canvas position. */
   removeComponent: (index: number) => void;
+  /** Record where the user placed a component on the Canvas (ADR-0019). */
+  setPosition: (componentId: string, position: Position) => void;
   /**
    * Set one key of a component's settings, or remove it with `undefined` - so
    * the plugin's default applies, rather than the default being written into
@@ -70,6 +78,19 @@ function blankComponent(): Component {
   };
 }
 
+/**
+ * Whether no remaining component has this id. A rename or removal only carries
+ * connections and positions with it when the id was the component's alone - with
+ * a duplicate (a validation error the user is mid-way through fixing), they
+ * belong to the other component just as much.
+ *
+ * The empty id is treated like any other, so clearing an ID field and typing a
+ * new one keeps the component's connections and position throughout.
+ */
+function isUnique(project: ProjectDocument, id: string): boolean {
+  return !project.components.some((c) => c.id === id);
+}
+
 export const useProjectStore = create<ProjectState>()(
   immer((set, get) => ({
     project: emptyProject(),
@@ -87,12 +108,48 @@ export const useProjectStore = create<ProjectState>()(
     updateComponent: (index, fields) =>
       set((state) => {
         const component = state.project.components[index];
-        if (component) Object.assign(component, fields);
+        if (!component) return;
+        const before = component.id;
+        Object.assign(component, fields);
+        if (fields.id !== undefined && fields.id !== before && isUnique(state.project, before)) {
+          for (const connection of state.project.connections ?? []) {
+            if (connection.source === before) connection.source = fields.id;
+            if (connection.target === before) connection.target = fields.id;
+          }
+          const positions = readPositions(state.project);
+          const position = positions[before];
+          if (position) {
+            delete positions[before];
+            positions[fields.id] = position;
+            writePositions(state.project, positions);
+          }
+        }
       }),
 
     removeComponent: (index) =>
       set((state) => {
+        const removed = state.project.components[index];
+        if (!removed) return;
         state.project.components.splice(index, 1);
+        if (!isUnique(state.project, removed.id)) return;
+        if (state.project.connections) {
+          state.project.connections = state.project.connections.filter(
+            (c) => c.source !== removed.id && c.target !== removed.id,
+          );
+        }
+        const positions = readPositions(state.project);
+        if (positions[removed.id]) {
+          delete positions[removed.id];
+          writePositions(state.project, positions);
+        }
+      }),
+
+    setPosition: (componentId, position) =>
+      set((state) => {
+        if (!state.project.components.some((c) => c.id === componentId)) return;
+        const positions = readPositions(state.project);
+        positions[componentId] = { x: position.x, y: position.y };
+        writePositions(state.project, positions);
       }),
 
     setComponentSetting: (index, key, value) =>

@@ -9,8 +9,8 @@ Milestones **M1-M6 are complete and merged to `main`**. **M7 - the Wizard** incr
 (PR #7) and optimistic concurrency (PR #8, ADR-0016) are merged. **M7 increment 3** - the last one -
 is built on the `m7-increment-3` branch (both gates green); its scratchpad is
 `HANDOFF-m7-increment-3.md`. Once it merges, M7 is done.
-**M8 - the Canvas** increment 1 is in progress on `m8-canvas` (branched from `m7-increment-3`, so
-it stacks on PR #9); its scratchpad is `HANDOFF-m8-canvas.md`.
+**M8 - the Canvas** increment 1 is built on `m8-canvas` (branched from `m7-increment-3`, so it
+stacks on PR #9; both gates green); its scratchpad is `HANDOFF-m8-canvas.md`.
 
 Eight Python distributions live in one uv workspace under the `dps` namespace package: `dps-core`,
 `dps-plugin-sdk`, `dps-validation`, `dps-recommendation`, `dps-generation`, `dps-backend`,
@@ -29,9 +29,11 @@ Eight Python distributions live in one uv workspace under the `dps` namespace pa
 ## Next steps
 
 1. Merge PR #9 (`m7-increment-3`). The living documents already say M7 is done.
-2. **M8 - Canvas increment 1**: ADR-0019, ADR-0020 and `docs/canvas/` are written; build it per
-   `HANDOFF-m8-canvas.md`, then rebase onto `main` once PR #9 merges.
-3. Cross-cutting, still deferred with reasons: typed project diffing (wanted by conflict
+2. **M8 - Canvas increment 1**: built. Open its PR (base `m7-increment-3` until PR #9 merges, then
+   retarget to `main`).
+3. **M8 increment 2** (docs first): suggestions on the graph via `/v1/recommend/apply`, generate and
+   save from the Canvas, optional "tidy up" auto-layout. See `docs/canvas/future-work.md`.
+4. Cross-cutting, still deferred with reasons: typed project diffing (wanted by conflict
    resolution), health endpoint (wanted by M9), authentication (needs a user model ADR), PyPI
    publishing, plugin authoring guide.
 
@@ -53,6 +55,9 @@ Eight Python distributions live in one uv workspace under the `dps` namespace pa
   `clear()` bumps it). A new store of that kind needs the same guard, or validate-on-edit will let a
   slow response overwrite a fresh one.
 - **user-event treats `[` and `{` as key descriptors.** Type `[[` / `{{` to get a literal one.
+- **React Flow in jsdom** needs the `ResizeObserver` / `DOMMatrixReadOnly` / `offsetWidth` stubs in
+  `tests/setup.ts`, and still never draws edges (no handle measurement). Test edge behaviour by
+  stubbing `ReactFlow` and replaying change objects (`tests/canvas/CanvasCallbacks.test.tsx`).
 
 ## Known warts
 

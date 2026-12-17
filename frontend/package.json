@@ -17,6 +17,7 @@
     "api-types:check": "tsx scripts/gen-api-types.ts --check"
   },
   "dependencies": {
+    "@xyflow/react": "^12.12.1",
     "immer": "^10.1.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",

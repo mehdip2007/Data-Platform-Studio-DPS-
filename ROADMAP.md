@@ -13,7 +13,7 @@ falls here before building something that depends on a milestone that has not ha
 | **M5** | Artifact Generator | ✅ Done (unreleased) | Docker Compose via Jinja2 templates; the TemplateProvider port |
 | **M6** | Backend | ✅ Done (unreleased) | Persistence and versioning; the FastAPI HTTP API |
 | **M7** | Wizard | ✅ Done (unreleased) | Guided UI for beginners |
-| **M8** | Canvas | ▶ In progress (increment 1) | React Flow canvas for experienced users |
+| **M8** | Canvas | ▶ In progress (increment 1 built) | React Flow canvas for experienced users |
 | **M9** | Deployment | Planned | Incremental, Docker-first deployment |
 | **M10** | AI Copilot | Planned | Conversational architecture design |
 | **M11** | Reverse Engineering | Planned | Reconstruct a project model from existing infrastructure |
@@ -362,7 +362,7 @@ three questions M8 had to answer before code are settled:
 - **Keyboard access** - focusable nodes and edges with accessible names, arrow-key moves, Delete,
   and a side panel that offers a non-pointer path for every structural edit (ADR-0020).
 
-### Increment 1 - view and structural edits (in progress)
+### Increment 1 - view and structural edits (done)
 
 - `/canvas` route (lazy-loaded) and a shared header with a Wizard/Canvas switch and the validation
   status; `useAutoValidate` mounted once for both views
@@ -373,6 +373,8 @@ three questions M8 had to answer before code are settled:
   and settings form as the Wizard) or connection, with that component's issues
 - `projectStore`: `setPosition`; removing a component also removes its connections and position;
   renaming one carries its connections and position along
+- Built: 240 frontend tests (Canvas at 100% lines), 873 Python tests. React Flow is a lazy chunk;
+  the Wizard's bundle is unchanged in size
 
 Deferred to a later increment: suggestions, generation and save/load on the Canvas (use the
 Wizard's Review step on the shared draft), graph-aware auto-layout, viewport persistence,

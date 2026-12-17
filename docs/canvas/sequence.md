@@ -15,10 +15,10 @@ CanvasView -> <ReactFlow nodes edges>
 
 ```
 User drags node 2
-React Flow -> onNodesChange [{type: position, id: "2", dragging: true, position}]  (many)
-CanvasView -> local dragPositions["2"] = position          (node follows the pointer)
+React Flow -> onNodesChange [{type: position, id: "c2", dragging: true, position}]  (many)
+CanvasView -> local dragging["c2"] = position              (node follows the pointer)
 User drops
-React Flow -> onNodesChange [{type: position, id: "2", dragging: false}]
+React Flow -> onNodesChange [{type: position, id: "c2", dragging: false}]
 CanvasView -> projectStore.setPosition("warehouse", x, y)
 projectStore -> metadata.canvas = {version: 1, positions: {..., warehouse: {x, y}}}
 useAutoValidate -> (new draft) clear stale suggestions/artifacts, debounce, POST /v1/validate
@@ -31,7 +31,8 @@ Moving with the arrow keys on a selected node produces the same `position` chang
 
 ```
 User drags from "ingest" handle to "warehouse"      | or: side panel "Connect to..." (keyboard)
-React Flow -> onConnect {source: "0", target: "1"}  |   SidePanel -> target, role
+React Flow -> onConnect {source: "c0", target: "c1"} |   SidePanel -> target, role
+CanvasView -> connectionRefusal? self-loop or duplicate -> say why (live region), stop
 CanvasView -> projectStore.addConnection({source: "ingest", target: "warehouse", role: "depends-on"})
 CanvasView -> select the new edge (panel shows its role select)
 useAutoValidate -> POST /v1/validate  (a wrong role is an issue, not a refused edge)
@@ -41,7 +42,7 @@ useAutoValidate -> POST /v1/validate  (a wrong role is an issue, not a refused e
 
 ```
 User focuses node, presses Delete                   | or: side panel Remove
-React Flow -> onNodesChange [{type: remove, id: "1"}]
+React Flow -> onNodesChange [{type: remove, id: "c1"}]
 CanvasView -> projectStore.removeComponent(1)
 projectStore -> remove component 1, every connection to or from it, its position
 useAutoValidate -> POST /v1/validate
@@ -51,7 +52,7 @@ useAutoValidate -> POST /v1/validate
 
 ```
 User edits ID in side panel: "db" -> "warehouse"
-SidePanel -> projectStore.renameComponent(index, "warehouse")
+SidePanel -> projectStore.updateComponent(index, {id: "warehouse"})
 projectStore -> component.id = "warehouse"
              -> connections with source/target "db" now "warehouse"
              -> metadata.canvas.positions.db moved to .warehouse

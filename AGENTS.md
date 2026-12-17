@@ -6,8 +6,8 @@
 Users design a data architecture (YAML, a guided Wizard, later a Canvas); DPS validates it, suggests
 fixes, and generates runnable artifacts (Docker Compose today).
 
-**Current state:** M0–M7 complete (M7 increment 3 in PR #9). **M8 (Canvas) increment 1 is in
-progress** on branch `m8-canvas`: a `/canvas` React Flow view over the same draft as the Wizard,
+**Current state:** M0–M7 complete (M7 increment 3 in PR #9). **M8 (Canvas) increment 1 is
+built** on branch `m8-canvas`: a `/canvas` React Flow view over the same draft as the Wizard,
 positions in `metadata.canvas` (ADR-0019, ADR-0020). M9–M11 are planned, not started.
 `ROADMAP.md` is the authority on milestone status; `AGENT.md` on current state.
 

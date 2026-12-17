@@ -32,8 +32,24 @@ environments on the graph.
 
 ## Decisions made while building
 
-(none yet)
+- `graph.ts` (nodes/edges/labels/refusals) and `layout.ts` (metadata.canvas, default layout) are
+  separate pure modules; `projectStore` imports `layout.ts` inside its producers.
+- No `renameComponent` action: `updateComponent` carries connections and position on an id change.
+  Carry-along is skipped when another component still holds the old id; the empty id is treated
+  like any other, so clearing and retyping an ID keeps everything attached.
+- A `metadata.canvas` of an unknown `version` is never rewritten by removes or renames - only a
+  user placing a node replaces it (ADR-0019 updated to say so).
+- Self-loops and exact duplicate edges are refused in the Canvas: the core rejects them at
+  construction, so the API would 422 rather than report an issue.
+- React Flow draws edges only after measuring handles, which jsdom cannot; the side panel lists a
+  component's connections as buttons (also the keyboard path), and edge callbacks are tested by
+  stubbing `ReactFlow`.
+- `ValidationStatus` and `useAutoValidate` moved from `WizardLayout` to the new `AppLayout`.
 
 ## Status
 
-Docs written; implementation not started.
+**Built, both gates green** (240 frontend / 873 Python tests). `make frontend-build` produces a
+separate `CanvasView` chunk (~65 kB gzipped); smoke-tested `/canvas` and its assets through
+`create_app(frontend_dir=...)`, and a save/load round-trip of `metadata.canvas`.
+
+Next: PR, then increment 2's docs.
