@@ -40,7 +40,8 @@ turned into a `projectStore` action. If the Canvas and the Wizard ever disagree,
 
 ## Where to go next
 
-- [architecture.md](architecture.md) - the components and the store boundary
+- [architecture.md](architecture.md) - the components, the store boundary, and what is shared with
+  the Wizard
 - [sequence.md](sequence.md) - what happens on a drag, a connect, a delete
 - [api.md](api.md) - the endpoints it uses (none new)
 - [limitations.md](limitations.md) and [future-work.md](future-work.md)

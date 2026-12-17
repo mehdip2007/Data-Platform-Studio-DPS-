@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  carrySelection,
   connectionRefusal,
   describeComponent,
   describeConnection,
@@ -66,6 +67,17 @@ describe("toNodes", () => {
     expect(nodes[0].ariaLabel).toBe("ingest: kafka, streaming, 1 issue");
   });
 
+  it("marks the nodes a focused suggestion would change, in data and in the name", () => {
+    const plain = toNodes(DRAFT, null, null);
+    expect(plain[0].data.spotlighted).toBe(false);
+    expect(plain[0].ariaLabel).toBe("ingest: kafka, streaming, no issues");
+
+    const lit = toNodes(DRAFT, null, null, {}, new Set(["db"]));
+    expect(lit.map((n) => n.data.spotlighted)).toEqual([false, true]);
+    expect(lit[1].ariaLabel).toBe("db: postgres, storage, no issues, in the selected fix");
+    expect(lit[0].ariaLabel).not.toContain("fix");
+  });
+
   it("marks the selection, and an in-flight drag wins over the stored position", () => {
     const nodes = toNodes(DRAFT, null, { kind: "component", index: 1 }, { c1: { x: 1, y: 1 } });
     expect(nodes[1].selected).toBe(true);
@@ -94,6 +106,52 @@ describe("toEdges", () => {
     const edges = toEdges(draft, null);
     expect(edges.map((e) => e.id)).toEqual(["e1"]);
     expect(edges[0].label).toBe("(no role)");
+  });
+});
+
+describe("carrySelection", () => {
+  const after: ProjectDocument = {
+    ...DRAFT,
+    // An accepted fix inserted a component at the front and dropped a connection.
+    components: [
+      { id: "new", technology: "airflow", category: "scheduling" },
+      DRAFT.components[0],
+      DRAFT.components[1],
+    ],
+    connections: [],
+  };
+
+  it("follows a component by id when indices shift", () => {
+    expect(carrySelection({ kind: "component", index: 0 }, DRAFT, after)).toEqual({
+      kind: "component",
+      index: 1,
+    });
+  });
+
+  it("follows a connection by what it connects, not by index", () => {
+    const reordered: ProjectDocument = {
+      ...DRAFT,
+      connections: [
+        { source: "db", target: "ingest", role: "reads-from" },
+        DRAFT.connections![0],
+      ],
+    };
+    expect(carrySelection({ kind: "connection", index: 0 }, DRAFT, reordered)).toEqual({
+      kind: "connection",
+      index: 1,
+    });
+  });
+
+  it("drops a selection whose component or connection is gone, and passes null through", () => {
+    // "db" was DRAFT's component 1 and is gone from `removed`.
+    const removed = {
+      ...after,
+      components: after.components.filter((c) => c.id !== "db"),
+    };
+    expect(carrySelection({ kind: "component", index: 1 }, DRAFT, removed)).toBeNull();
+    expect(carrySelection({ kind: "connection", index: 0 }, DRAFT, after)).toBeNull();
+    expect(carrySelection({ kind: "component", index: 9 }, DRAFT, after)).toBeNull();
+    expect(carrySelection(null, DRAFT, after)).toBeNull();
   });
 });
 

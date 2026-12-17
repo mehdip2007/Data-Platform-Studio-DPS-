@@ -63,11 +63,27 @@ interface ProjectState {
 
   // --- Lifecycle ---
   reset: () => void;
+  /**
+   * Replace the draft wholesale - after an accept, a load, or a rollback.
+   *
+   * Every other action edits the draft in place; this one swaps it. A view that
+   * refers to components by position (the Canvas selects by index) cannot tell
+   * those apart from the outside, because Immer gives every edit a new object.
+   * So this is the one place that announces a swap, with the draft before and
+   * after; `onReplace` listeners hear about it.
+   */
   loadDocument: (doc: ProjectDocument) => void;
+  /** Hear about every wholesale replacement. Returns an unsubscribe function. */
+  onReplace: (listener: (before: ProjectDocument, after: ProjectDocument) => void) => () => void;
 
   /** Selector: the draft as the canonical wire-format document. */
   toDocument: () => ProjectDocument;
 }
+
+type ReplaceListener = (before: ProjectDocument, after: ProjectDocument) => void;
+
+/** Listeners told when `loadDocument` swaps the draft. Module state: never rendered. */
+const replaceListeners = new Set<ReplaceListener>();
 
 /** A blank component with a generated placeholder id. */
 function blankComponent(): Component {
@@ -213,10 +229,20 @@ export const useProjectStore = create<ProjectState>()(
         state.project = emptyProject();
       }),
 
-    loadDocument: (doc) =>
+    loadDocument: (doc) => {
+      const before = get().project;
       set((state) => {
         state.project = doc;
-      }),
+      });
+      for (const listener of replaceListeners) listener(before, doc);
+    },
+
+    onReplace: (listener) => {
+      replaceListeners.add(listener);
+      return () => {
+        replaceListeners.delete(listener);
+      };
+    },
 
     toDocument: () => get().project,
   })),

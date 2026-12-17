@@ -17,6 +17,13 @@ interface Props {
   /** Set when the last Accept referred to a suggestion that had gone stale. */
   staleId: string | null;
   onAccept: (suggestionId: string) => void;
+  /**
+   * Called with a suggestion's component ids while its Accept button has focus
+   * (or is hovered), and with `null` when it loses both - so the Canvas can
+   * point at the nodes the fix would change. The accessible name of each
+   * suggestion already lists those components, so nothing depends on this.
+   */
+  onHighlight?: (componentIds: readonly string[] | null) => void;
 }
 
 export function SuggestionList({
@@ -26,6 +33,7 @@ export function SuggestionList({
   applying,
   staleId,
   onAccept,
+  onHighlight,
 }: Props) {
   // The stale notice is NOT gated on there being suggestions left. A stale accept
   // that empties the list is precisely when the user needs telling what happened;
@@ -70,6 +78,10 @@ export function SuggestionList({
               onClick={() => onAccept(suggestion.id)}
               disabled={applying !== null}
               aria-label={`Accept: ${suggestion.summary}`}
+              onFocus={() => onHighlight?.(suggestion.components)}
+              onBlur={() => onHighlight?.(null)}
+              onMouseEnter={() => onHighlight?.(suggestion.components)}
+              onMouseLeave={() => onHighlight?.(null)}
             >
               {applying === suggestion.id ? "Applying…" : "Accept"}
             </button>
