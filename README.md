@@ -12,7 +12,7 @@ Everything is derived from one Canonical Project Model. Nothing bypasses it.
 > **Status: early.** Milestones M1-M6 are complete: the Canonical Project Model and its file
 > format, the Plugin SDK with the `dps` command, the validation engine, the deterministic
 > recommendation engine, the Docker Compose artifact generator, and the backend (PostgreSQL
-> persistence and a FastAPI HTTP API). M7 (the Wizard UI) is complete. See
+> persistence and a FastAPI HTTP API). M7 (the Wizard UI) is complete; M8 (the Canvas) is in progress. See
 > [ROADMAP.md](ROADMAP.md).
 
 ## Quickstart
@@ -242,6 +242,7 @@ layer implements it.
 | [Backend](docs/backend/overview.md) | Persistence and project versioning |
 | [API](docs/api/overview.md) | The HTTP API the Wizard and Canvas call |
 | [Wizard](docs/wizard/overview.md) | The guided UI for designing an architecture |
+| [Canvas](docs/canvas/overview.md) | The node-graph view of the same draft (M8, in progress) |
 | [CLI](docs/cli/overview.md) | The `dps` command |
 
 ## License

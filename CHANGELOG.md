@@ -12,6 +12,11 @@ is in progress.
 
 ### Added
 
+**Canvas, increment 1 - planned** (`frontend/`, M8)
+
+- ADR-0019 (Canvas layout lives in `metadata.canvas`) and ADR-0020 (the Canvas: React Flow over the
+  shared draft), and `docs/canvas/`. Implementation follows.
+
 **Wizard, increment 3 - finishing it** (`frontend/`, `dps-api`, `dps-cli`, M7)
 
 - **Validate on edit.** The draft is validated automatically after a short pause in editing, with

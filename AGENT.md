@@ -12,7 +12,7 @@ updated at the end of every milestone and is the fastest way to recover context.
 | | |
 |---|---|
 | **Architecture version** | 0.2.0 |
-| **Current phase** | M8 - Canvas (planned: ADRs and `docs/canvas/` come first) |
+| **Current phase** | M8 - Canvas, increment 1 (view and structural edits; ADR-0019, ADR-0020) |
 | **Last completed** | M7 - the Wizard (increment 3: validate on edit, schema-driven settings, `dps serve --frontend`) |
 | **Known technical debt** | None |
 
@@ -83,7 +83,7 @@ updated at the end of every milestone and is the fastest way to recover context.
 
 ### Not yet built
 
-The Canvas (M8), deployment (M9), the AI copilot itself (M10, behind the `Advisor` port M4 already
+The rest of the Canvas (M8 increment 1 is in progress: view and structural edits only), deployment (M9), the AI copilot itself (M10, behind the `Advisor` port M4 already
 declares), reverse engineering (M11), and authentication. The Wizard (M7) is complete.
 
 Do not tell a user that any of these exists, and do not build against a milestone that has not
@@ -158,6 +158,12 @@ These are settled and recorded. Changing any of them requires a new ADR.
 18. **`dps serve --frontend DIR` serves the built Wizard from the API's own origin**, opt-in, with a
     client-routing fallback that never shadows `/v1`. Still no CORS
     ([ADR-0018](docs/architecture/ADR/ADR-0018-serving-the-built-wizard.md)).
+19. **Canvas layout lives in `metadata.canvas`**, keyed by component id, written only when the user
+    places a node. The core and server never read it
+    ([ADR-0019](docs/architecture/ADR/ADR-0019-canvas-layout-in-metadata.md)).
+20. **The Canvas and the Wizard are two views of one draft.** React Flow is controlled from
+    `projectStore`, never a second source of truth; every pointer action has a keyboard path
+    ([ADR-0020](docs/architecture/ADR/ADR-0020-the-canvas.md)).
 
 ---
 
@@ -238,6 +244,12 @@ A task is done when `make check` passes **and** the documentation obligations ar
 See [docs/architecture/13-documentation-strategy.md](docs/architecture/13-documentation-strategy.md).
 
 ---
+
+## In progress: M8 increment 1 - the Canvas, view and structural edits
+
+Scope in `ROADMAP.md`; scratchpad `HANDOFF-m8-canvas.md`. A `/canvas` route over the shared
+`projectStore`, React Flow controlled from the store, positions in `metadata.canvas`, a side panel
+for keyboard-only editing. No new endpoint, no Python change.
 
 ## Done: M7 increment 3 - finishing the Wizard
 

@@ -92,9 +92,8 @@ that would mean duplicating the rules in TypeScript, and a duplicate drifts. The
 simplicity and correctness at the cost of requiring the server; for a local tool, that is the
 right trade.
 
-## No Canvas
+## The Canvas is the other view
 
-The Wizard is a guided form for beginners. The free-form node-graph Canvas for experienced users
-is M8, sharing the same stack and the same model ([ADR-0014](../architecture/ADR/ADR-0014-frontend-stack.md)).
-A growing user who finds the form limiting is the user M8 is for; until then, the Wizard is the
-only UI.
+The node-graph Canvas (M8) is a second view of the same draft, at `/canvas`
+([ADR-0020](../architecture/ADR/ADR-0020-the-canvas.md), [docs](../canvas/overview.md)). A user who
+finds the form limiting switches view without losing anything.
